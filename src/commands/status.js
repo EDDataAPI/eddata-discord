@@ -5,12 +5,14 @@ const { apiGet } = require('../api/eddata-client')
 const {
   buildHudCard,
   section,
+  mediaGallery,
   linkButton,
   formatNumber,
   formatRelativeTime,
   ACCENT_ED_CYAN,
   ACCENT_ED_GREEN
 } = require('../ui/components-v2')
+const { renderStatusChart } = require('../ui/charts')
 
 const data = new SlashCommandBuilder()
   .setName('status')
@@ -60,10 +62,24 @@ async function execute (interaction) {
     'Open REST API v2 • Live EDDN Ingestion • `180 req/min`'
   ], linkButton('API Docs', `${config.EDDATA_WWW_URL}/api-docs`))
 
+  const sections = []
+  const files = []
+
+  try {
+    const png = renderStatusChart({ systems, stations, carriers, markets, orders, memMB, pingMs })
+    if (png) {
+      files.push({ attachment: png, name: 'status-hud.png' })
+      sections.push(mediaGallery('status-hud.png', 'EDData Platform Telemetry HUD'))
+    }
+  } catch {}
+
+  sections.push(servicesSection, galaxySection, devSection)
+
   return interaction.editReply(buildHudCard({
     title: '📡 EDData Platform Status',
     headerInfo: dbOk ? '🟢 **All Systems Operational**' : '🟠 **Degraded Telemetry**',
-    sections: [servicesSection, galaxySection, devSection],
+    sections,
+    files,
     accentColor: dbOk ? ACCENT_ED_GREEN : ACCENT_ED_CYAN,
     buttons: [
       linkButton('EDData.app', config.EDDATA_WWW_URL),

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (1.7.0)
+- Added self-hosted Elite Dangerous HUD PNG chart rendering (`src/ui/charts.js`, `@resvg/resvg-js` + bundled `Jura` HUD font) embedded natively via Discord Components V2 `MediaGallery` (`type: 12`) in `/status`, `/commodity`, `/sell`, and `/buy`.
+
 ### Changed (1.6.0)
 - Redesigned `/status`, `/system`, and `/carriers` with rich Discord Components V2 `Section` (`type: 9`) blocks paired with right-aligned `LinkButton` accessories (`Uptime Monitor`, `Live Metrics`, `API Docs`, `System Map`), clean per-line stats, and live `metrics.eddata.app` integration.
 

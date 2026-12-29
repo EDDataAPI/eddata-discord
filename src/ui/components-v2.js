@@ -36,6 +36,18 @@ function section (texts, accessory) {
   }
 }
 
+function mediaGallery (attachmentName, description = 'EDData Chart') {
+  return {
+    type: 12,
+    items: [
+      {
+        media: { url: `attachment://${attachmentName}` },
+        description
+      }
+    ]
+  }
+}
+
 function linkButton (label, url) {
   return {
     type: 2,
@@ -66,6 +78,7 @@ function buildHudCard ({
   accentColor = ACCENT_ED_ORANGE,
   thumbnailUrl = DEFAULT_THUMBNAIL_URL,
   buttons = [],
+  files = [],
   ephemeral = false
 }) {
   const innerComponents = []
@@ -108,7 +121,7 @@ function buildHudCard ({
     }
   }
 
-  return {
+  const payload = {
     flags: IS_COMPONENTS_V2 | (ephemeral ? 1 << 6 : 0),
     components: [
       {
@@ -118,6 +131,12 @@ function buildHudCard ({
       }
     ]
   }
+
+  if (Array.isArray(files) && files.length > 0) {
+    payload.files = files
+  }
+
+  return payload
 }
 
 function defaultFooterButtons (extraButtons = []) {
@@ -167,6 +186,7 @@ module.exports = {
   separator,
   thumbnail,
   section,
+  mediaGallery,
   buildHudCard,
   linkButton,
   actionRow,

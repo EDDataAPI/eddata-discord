@@ -4,6 +4,7 @@ const { apiGet } = require('../api/eddata-client')
 const {
   buildHudCard,
   section,
+  mediaGallery,
   linkButton,
   defaultFooterButtons,
   formatCredits,
@@ -14,6 +15,7 @@ const {
   ACCENT_ED_GREEN,
   ACCENT_ED_ERROR
 } = require('../ui/components-v2')
+const { renderCommodityChart } = require('../ui/charts')
 
 const data = new SlashCommandBuilder()
   .setName('commodity')
@@ -84,6 +86,15 @@ async function execute (interaction) {
 
   const webUrl = `${config.EDDATA_WWW_URL}/commodity/${encodeURIComponent(name)}`
   const sections = [overview]
+  const files = []
+
+  try {
+    const png = renderCommodityChart({ name, topSell, topBuy })
+    if (png) {
+      files.push({ attachment: png, name: 'commodity-chart.png' })
+      sections.push(mediaGallery('commodity-chart.png', `${name.toUpperCase()} Price Spread Chart`))
+    }
+  } catch {}
 
   if (topSell.length > 0) {
     sections.push(section([
@@ -103,6 +114,7 @@ async function execute (interaction) {
     title: `📦 ${name.toUpperCase()}`,
     headerInfo: 'Live Commodity Market Telemetry • **Galaxy-wide**',
     sections,
+    files,
     accentColor: spread !== null && spread > 0 ? ACCENT_ED_GREEN : ACCENT_ED_CYAN,
     buttons: defaultFooterButtons([linkButton('Commodity Page', webUrl)])
   }))

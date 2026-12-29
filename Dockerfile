@@ -26,6 +26,7 @@ WORKDIR /app
 COPY --from=builder --chown=eddata:eddata /app/node_modules ./node_modules
 COPY --chown=eddata:eddata package*.json ./
 COPY --chown=eddata:eddata src ./src
+COPY --chown=eddata:eddata assets ./assets
 
 RUN mkdir -p /app/data && chown -R eddata:eddata /app
 

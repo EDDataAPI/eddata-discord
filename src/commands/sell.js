@@ -5,6 +5,7 @@ const { getFrontierProfile } = require('../api/auth-client')
 const { getGuildConfig, getUserProfile } = require('../db')
 const {
   buildHudCard,
+  mediaGallery,
   linkButton,
   defaultFooterButtons,
   formatStationBadge,
@@ -14,6 +15,7 @@ const {
   ACCENT_ED_ORANGE,
   ACCENT_ED_ERROR
 } = require('../ui/components-v2')
+const { renderTradeRankChart } = require('../ui/charts')
 
 function buildTradeCommand (mode) {
   const isSell = mode === 'sell'
@@ -141,11 +143,25 @@ function buildTradeCommand (mode) {
       ? `📍 **Origin:** **${system}**${originSource} • **Radius:** \`${maxDistance} Ly\` • **Top ${top.length} / ${results.length}**`
       : `🌌 **Scope:** **Galaxy-wide** • **Top ${top.length} / ${results.length}**`
     const webUrl = `${config.EDDATA_WWW_URL}/commodity/${encodeURIComponent(commodity)}/${isSell ? 'importers' : 'exporters'}`
+    const sections = []
+    const files = []
+
+    try {
+      const scopeText = system ? `Within ${maxDistance} Ly of ${system}` : 'Galaxy-wide'
+      const png = renderTradeRankChart({ commodity, mode, scope: scopeText, rows: top })
+      if (png) {
+        files.push({ attachment: png, name: 'trade-chart.png' })
+        sections.push(mediaGallery('trade-chart.png', `${commodity.toUpperCase()} ${mode} prices`))
+      }
+    } catch {}
+
+    sections.push(lines.join('\n'))
 
     return interaction.editReply(buildHudCard({
       title: `${isSell ? '💰 Best Sell' : '🛒 Best Buy'} — ${commodity.toUpperCase()}`,
       headerInfo,
-      sections: [lines.join('\n')],
+      sections,
+      files,
       footer: 'EDData.app • Live EDDN Trade Telemetry',
       accentColor: ACCENT_ED_ORANGE,
       buttons: defaultFooterButtons([linkButton('View on EDData', webUrl)])
