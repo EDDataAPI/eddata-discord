@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (1.8.0)
+- Added Elite Dangerous HUD PNG charts for `/nearest` (`renderNearestChart` distance & supercruise arrival bars) and `/system` (`renderSystemChart` telemetry HUD cards) embedded via Components V2 `MediaGallery`.
+- Highlighted the #1 closest station in `/nearest` as its own `Section` (`type: 9`) with a direct `Open System` link button accessory.
+- Restored full 68-character Braille Blank inline width padding so every single Discord card (with or without chart) renders at the exact same uniform full width.
+
 ### Added (1.7.0)
 - Added self-hosted Elite Dangerous HUD PNG chart rendering (`src/ui/charts.js`, `@resvg/resvg-js` + bundled `Jura` HUD font) embedded natively via Discord Components V2 `MediaGallery` (`type: 12`) in `/status`, `/commodity`, `/sell`, and `/buy`.
 

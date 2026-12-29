@@ -4,6 +4,7 @@ const { apiGet } = require('../api/eddata-client')
 const {
   buildHudCard,
   section,
+  mediaGallery,
   linkButton,
   defaultFooterButtons,
   formatPad,
@@ -12,6 +13,7 @@ const {
   ACCENT_ED_ORANGE,
   ACCENT_ED_ERROR
 } = require('../ui/components-v2')
+const { renderSystemChart } = require('../ui/charts')
 
 const data = new SlashCommandBuilder()
   .setName('system')
@@ -58,7 +60,18 @@ async function execute (interaction) {
     ].join('\n')
   ], linkButton('System Map', webUrl))
 
-  const sections = [overviewSection]
+  const sections = []
+  const files = []
+
+  try {
+    const png = renderSystemChart({ system, permanentCount: permanentStations.length, carrierCount: carriers.length })
+    if (png) {
+      files.push({ attachment: png, name: 'system-hud.png' })
+      sections.push(mediaGallery('system-hud.png', `${system.systemName} Telemetry HUD`))
+    }
+  } catch {}
+
+  sections.push(overviewSection)
 
   if (permanentStations.length > 0) {
     const stationLines = permanentStations.slice(0, 6).map(s =>
@@ -73,6 +86,7 @@ async function execute (interaction) {
       ? `⚡ **${system.controllingPower}**${system.powerplayState ? ` • ${system.powerplayState}` : ''}`
       : 'Independent / Unoccupied System',
     sections,
+    files,
     accentColor: ACCENT_ED_ORANGE,
     buttons: defaultFooterButtons([linkButton('Open System', webUrl)])
   }))

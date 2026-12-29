@@ -5,6 +5,8 @@ const { getFrontierProfile } = require('../api/auth-client')
 const { getGuildConfig, getUserProfile } = require('../db')
 const {
   buildHudCard,
+  section,
+  mediaGallery,
   linkButton,
   defaultFooterButtons,
   formatPad,
@@ -13,6 +15,7 @@ const {
   ACCENT_ED_CYAN,
   ACCENT_ED_ERROR
 } = require('../ui/components-v2')
+const { renderNearestChart } = require('../ui/charts')
 
 const SERVICES = [
   { name: 'Material Trader', value: 'material-trader' },
@@ -91,23 +94,49 @@ async function execute (interaction) {
     }))
   }
 
-  const lines = list.map((s, idx) =>
-    `**${idx + 1}.** \`${s.distance} Ly\` — **${s.stationName}** (${s.systemName}) ${formatStationBadge(s)}\n` +
-    `-# ${s.stationType || 'Station'}${s.distanceToArrival ? ` • ${formatNumber(Math.round(s.distanceToArrival))} Ls` : ''}`
-  )
-
   const label = SERVICES.find(s => s.value === service)?.name || service
   const originSource = explicitSystem
     ? ''
     : (frontier?.currentSystem ? ' *(Live Frontier)*' : (userProfile?.homeSystem ? ' *(Profile)*' : ' *(Server)*'))
   const systemUrl = `${config.EDDATA_WWW_URL}/system/${encodeURIComponent(system.replaceAll(' ', '_'))}`
 
+  const best = list[0]
+  const bestUrl = `${config.EDDATA_WWW_URL}/system/${encodeURIComponent((best.systemName || system).replaceAll(' ', '_'))}`
+  const closestSection = section([
+    `### 🏆 Closest Match — ${best.stationName}`,
+    [
+      `📍 **System:** **${best.systemName}** (\`${best.distance} Ly\`)`,
+      `🛰️ **Type:** ${best.stationType || 'Station'} • **Pad:** ${formatStationBadge(best)}${best.distanceToArrival ? ` • **Arrival:** \`${formatNumber(Math.round(best.distanceToArrival))} Ls\`` : ''}`
+    ].join('\n')
+  ], linkButton('Open System', bestUrl))
+
+  const sections = []
+  const files = []
+
+  try {
+    const png = renderNearestChart({ serviceLabel: label, system, padLabel: formatPad(pad), rows: list })
+    if (png) {
+      files.push({ attachment: png, name: 'nearest-chart.png' })
+      sections.push(mediaGallery('nearest-chart.png', `Nearest ${label} from ${system}`))
+    }
+  } catch {}
+
+  sections.push(closestSection)
+
+  if (list.length > 1) {
+    const otherLines = list.slice(1, 6).map((s, idx) =>
+      `**${idx + 2}.** \`${s.distance} Ly\` — **${s.stationName}** (${s.systemName}) ${formatStationBadge(s)} • *${s.stationType || 'Station'}*${s.distanceToArrival ? ` • \`${formatNumber(Math.round(s.distanceToArrival))} Ls\`` : ''}`
+    )
+    sections.push(`### 📋 More Nearby Stations\n${otherLines.join('\n')}`)
+  }
+
   return interaction.editReply(buildHudCard({
     title: `🧭 Nearest ${label}`,
-    headerInfo: `📍 **Origin:** **${system}**${originSource} • **Pad:** \`${formatPad(pad)}+\` • **Top ${list.length}**`,
-    sections: [lines.join('\n')],
+    headerInfo: `📍 **Origin:** **${system}**${originSource} • **Pad:** \`${formatPad(pad)}+\` • **Top ${Math.min(list.length, 6)}**`,
+    sections,
+    files,
     accentColor: ACCENT_ED_CYAN,
-    buttons: defaultFooterButtons([linkButton(`System: ${system}`, systemUrl)])
+    buttons: defaultFooterButtons([linkButton(`Origin: ${system}`, systemUrl)])
   }))
 }
 

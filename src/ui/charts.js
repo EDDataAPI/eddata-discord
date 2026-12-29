@@ -234,8 +234,105 @@ function renderStatusChart ({ systems, stations, carriers, markets, orders, memM
   return svgToPng(svg)
 }
 
+/**
+ * Horizontal distance radar chart for /nearest
+ */
+function renderNearestChart ({ serviceLabel, system, padLabel, rows = [] }) {
+  const items = rows.slice(0, 6).map(s => ({
+    label: truncate(`${s.stationName} (${s.systemName})`, 30),
+    distance: Number(s.distance || 0),
+    ls: s.distanceToArrival ? `${formatInt(Math.round(s.distanceToArrival))} Ls` : '',
+    pad: s.maxLandingPadSize === 3 ? 'L' : (s.maxLandingPadSize === 2 ? 'M' : 'S')
+  }))
+
+  if (items.length === 0) return null
+
+  const width = 820
+  const rowH = 38
+  const topY = 86
+  const height = topY + items.length * rowH + 28
+  const maxDist = Math.max(...items.map(i => i.distance), 1)
+  const barX = 290
+  const maxBarW = width - barX - 165
+
+  let grid = ''
+  for (let g = 0; g <= 4; g++) {
+    const gx = barX + (maxBarW * g) / 4
+    grid += `<line x1="${gx}" y1="${topY - 8}" x2="${gx}" y2="${topY + items.length * rowH - 6}" stroke="#1E293B" stroke-dasharray="3,3" stroke-width="1"/>`
+  }
+
+  let rowsSvg = ''
+  items.forEach((item, idx) => {
+    const y = topY + idx * rowH
+    const barW = item.distance === 0 ? 12 : Math.max(14, Math.round((item.distance / maxDist) * maxBarW))
+    const grad = idx === 0 ? 'url(#barGreen)' : 'url(#barCyan)'
+    const padColor = item.pad === 'L' ? '#34D399' : (item.pad === 'M' ? '#FF9A1F' : '#94A3B8')
+    rowsSvg += `
+      <text x="24" y="${y + 19}" fill="#94A3B8" font-family="Jura" font-size="13" font-weight="700">#${idx + 1}</text>
+      <rect x="48" y="${y + 5}" width="22" height="18" rx="4" fill="${padColor}" fill-opacity="0.18" stroke="${padColor}" stroke-opacity="0.6"/>
+      <text x="59" y="${y + 18}" text-anchor="middle" fill="${padColor}" font-family="Jura" font-size="11" font-weight="700">${item.pad}</text>
+      <text x="78" y="${y + 19}" fill="#E2E8F0" font-family="Jura" font-size="13">${escapeXml(item.label)}</text>
+      <rect x="${barX}" y="${y + 5}" width="${maxBarW}" height="18" rx="4" fill="#1E293B" fill-opacity="0.55"/>
+      <rect x="${barX}" y="${y + 5}" width="${barW}" height="18" rx="4" fill="${grad}"/>
+      <text x="${barX + maxBarW + 12}" y="${y + 19}" fill="#F8FAFC" font-family="Jura" font-size="13" font-weight="700">${item.distance} Ly</text>
+      <text x="${width - 24}" y="${y + 19}" text-anchor="end" fill="#94A3B8" font-family="Jura" font-size="11">${escapeXml(item.ls)}</text>
+    `
+  })
+
+  const svg = chartFrame(
+    width,
+    height,
+    `NEAREST ${String(serviceLabel).toUpperCase()} — FROM ${String(system).toUpperCase()}`,
+    `MINIMUM PAD: ${padLabel}+  •  DISTANCE IN LIGHT YEARS (LY) & SUPERCRUISE ARRIVAL (LS)`,
+    grid + rowsSvg
+  )
+  return svgToPng(svg)
+}
+
+/**
+ * Star system telemetry HUD card for /system
+ */
+function renderSystemChart ({ system, permanentCount, carrierCount }) {
+  const width = 820
+  const height = 210
+
+  const coords = `${Number(system.systemX).toFixed(1)} / ${Number(system.systemY).toFixed(1)} / ${Number(system.systemZ).toFixed(1)}`
+  const power = system.controllingPower || 'Unoccupied'
+  const state = system.powerplayState || 'Independent'
+
+  const cards = [
+    { label: 'COORDINATES (X / Y / Z)', value: coords, color: '#22D3EE', w: 250 },
+    { label: 'POWERPLAY', value: truncate(power, 18), color: '#FF9A1F', w: 210 },
+    { label: 'STATIONS', value: formatInt(permanentCount), color: '#34D399', w: 145 },
+    { label: 'CARRIERS', value: formatInt(carrierCount), color: '#A78BFA', w: 145 }
+  ]
+
+  let x = 24
+  let cardsSvg = ''
+  cards.forEach(c => {
+    cardsSvg += `
+      <rect x="${x}" y="86" width="${c.w}" height="96" rx="8" fill="#0F172A" stroke="${c.color}" stroke-opacity="0.45" stroke-width="1.2"/>
+      <rect x="${x}" y="86" width="${c.w}" height="3" rx="1.5" fill="${c.color}"/>
+      <text x="${x + 14}" y="114" fill="#94A3B8" font-family="Jura" font-size="11" font-weight="700" letter-spacing="0.8">${escapeXml(c.label)}</text>
+      <text x="${x + 14}" y="156" fill="#F8FAFC" font-family="Jura" font-size="20" font-weight="700">${escapeXml(c.value)}</text>
+    `
+    x += c.w + 10
+  })
+
+  const svg = chartFrame(
+    width,
+    height,
+    `STAR SYSTEM — ${String(system.systemName).toUpperCase()}`,
+    `SYSTEM ADDRESS: ${system.systemAddress}  •  STATE: ${String(state).toUpperCase()}`,
+    cardsSvg
+  )
+  return svgToPng(svg)
+}
+
 module.exports = {
   renderCommodityChart,
   renderTradeRankChart,
-  renderStatusChart
+  renderStatusChart,
+  renderNearestChart,
+  renderSystemChart
 }

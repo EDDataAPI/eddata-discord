@@ -9,8 +9,8 @@ const ACCENT_ED_ERROR = 0xFF3333
 
 const DEFAULT_THUMBNAIL_URL = `${config.EDDATA_WWW_URL}/icons/icon-192x192.png`
 
-// Invisible Braille Blank padding kept inline on the footer line (no empty vertical gap!)
-const WIDTH_PADDING = '\u2800'.repeat(42)
+// 68 invisible Braille Blank characters inline on footer enforce uniform full-width V2 cards
+const WIDTH_PADDING = '\u2800'.repeat(68)
 
 function textDisplay (content) {
   return { type: 10, content }
