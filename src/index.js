@@ -9,6 +9,7 @@ const { getCommodityList, searchSystems } = require('./api/eddata-client')
 const { allCommands, commandMap } = require('./commands')
 const { startGalnetFeedTask } = require('./tasks/galnet-feed')
 const { buildHudCard, ACCENT_ED_ERROR } = require('./ui/components-v2')
+const metrics = require('./metrics')
 
 const startTime = Date.now()
 const userRateLimiter = new RateLimiterMemory({ points: 10, duration: 30 })
@@ -73,6 +74,7 @@ client.on('interactionCreate', async (interaction) => {
   try {
     await userRateLimiter.consume(interaction.user.id)
   } catch {
+    metrics.commandsTotal.inc({ command: interaction.commandName, status: 'rate_limited' })
     await interaction.reply(buildHudCard({
       title: 'Rate Limit Reached',
       sections: ['Please wait a few seconds before sending another EDData command.'],
@@ -86,7 +88,9 @@ client.on('interactionCreate', async (interaction) => {
   try {
     await interaction.deferReply({ flags: isEphemeral ? 1 << 6 : 0 })
     await command.execute(interaction)
+    metrics.commandsTotal.inc({ command: interaction.commandName, status: 'ok' })
   } catch (err) {
+    metrics.commandsTotal.inc({ command: interaction.commandName, status: 'error' })
     logger.error({ err, command: interaction.commandName, guildId: interaction.guildId }, 'Slash command execution failed')
     const errorPayload = buildHudCard({
       title: 'Command Execution Failed',
@@ -118,8 +122,8 @@ client.once('clientReady', async () => {
   galnetTask = startGalnetFeedTask(client)
 })
 
-// Internal healthcheck HTTP server for Docker / Uptime Kuma
-healthServer = http.createServer((req, res) => {
+// Internal healthcheck & Prometheus metrics HTTP server
+healthServer = http.createServer(async (req, res) => {
   if (req.url === '/health') {
     const ready = client.isReady()
     res.writeHead(ready ? 200 : 503, {
@@ -136,6 +140,20 @@ healthServer = http.createServer((req, res) => {
         pingMs: client.ws.ping
       }
     }))
+    return
+  }
+  if (req.url === '/metrics') {
+    const ready = client.isReady()
+    metrics.botReadyGauge.set(ready ? 1 : 0)
+    if (typeof client.ws.ping === 'number' && client.ws.ping >= 0) {
+      metrics.wsPingMsGauge.set(client.ws.ping)
+    }
+    metrics.guildsGauge.set(client.guilds.cache.size)
+    res.writeHead(200, {
+      'Content-Type': metrics.register.contentType,
+      'Cache-Control': 'no-store'
+    })
+    res.end(await metrics.register.metrics())
     return
   }
   res.writeHead(404)

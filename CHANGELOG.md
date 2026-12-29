@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (1.1.0)
+- Added internal Prometheus `/metrics` endpoint (`@prometheus-io/client`, `src/metrics.js`) on port `3004` exposing default Node.js runtime metrics, Discord gateway readiness, WebSocket ping, guild count, and slash command execution counters (`ok`, `error`, `rate_limited`).
+
 ### Fixed (1.0.1)
 - Added an `uncaughtException` handler in `src/index.js` that logs fatal errors via `pino` and triggers graceful shutdown (`client.destroy()` and SQLite close).
 
