@@ -4,17 +4,36 @@ const config = require('../config')
 const IS_COMPONENTS_V2 = 1 << 15
 const ACCENT_ED_ORANGE = 0xFF7100
 const ACCENT_ED_CYAN = 0x0DD3FF
+const ACCENT_ED_GREEN = 0x22C55E
 const ACCENT_ED_ERROR = 0xFF3333
 
-// 68 invisible Braille Blank characters enforce uniform full-width V2 cards across all responses
-const WIDTH_PADDING = '\u2800'.repeat(68)
+const DEFAULT_THUMBNAIL_URL = `${config.EDDATA_WWW_URL}/icons/icon-192x192.png`
+
+// Invisible Braille Blank padding kept inline on the footer line (no empty vertical gap!)
+const WIDTH_PADDING = '\u2800'.repeat(42)
 
 function textDisplay (content) {
   return { type: 10, content }
 }
 
-function separator (spacing = 1) {
-  return { type: 14, divider: true, spacing }
+function separator (spacing = 1, divider = true) {
+  return { type: 14, divider, spacing }
+}
+
+function thumbnail (url, description = 'EDData') {
+  return {
+    type: 11,
+    media: { url },
+    description
+  }
+}
+
+function section (texts, accessory) {
+  return {
+    type: 9,
+    components: texts.filter(Boolean).map(t => textDisplay(t)),
+    accessory
+  }
 }
 
 function linkButton (label, url) {
@@ -34,20 +53,31 @@ function actionRow (components) {
 }
 
 /**
- * Build a uniform-width Elite Dangerous HUD Components V2 message payload
+ * Build a modern, uniform-width Elite Dangerous HUD Components V2 message payload
+ * Uses V2 Section (type 9) + Thumbnail (type 11) header, clean dividers, inline width padding,
+ * and single-row ActionRow buttons (up to 5 per row).
  */
 function buildHudCard ({
   title,
+  subtitle = null,
   sections = [],
   footer = 'EDData.app • Live EDDN Telemetry',
   accentColor = ACCENT_ED_ORANGE,
+  thumbnailUrl = DEFAULT_THUMBNAIL_URL,
   buttons = [],
   ephemeral = false
 }) {
   const innerComponents = []
 
   if (title) {
-    innerComponents.push(textDisplay(`### ${title}`))
+    const headerTexts = [`## ${title}`]
+    if (subtitle) headerTexts.push(`-# ${subtitle}`)
+
+    if (thumbnailUrl) {
+      innerComponents.push(section(headerTexts, thumbnail(thumbnailUrl)))
+    } else {
+      innerComponents.push(textDisplay(headerTexts.join('\n')))
+    }
     innerComponents.push(separator(1))
   }
 
@@ -58,21 +88,25 @@ function buildHudCard ({
       if (i < sections.length - 1) {
         innerComponents.push(separator(1))
       }
+    } else if (sec && typeof sec === 'object' && sec.type) {
+      innerComponents.push(sec)
+      if (i < sections.length - 1) {
+        innerComponents.push(separator(1))
+      }
     }
   }
 
   innerComponents.push(separator(1))
-  innerComponents.push(textDisplay(`-# ${footer}\n${WIDTH_PADDING}`))
+  innerComponents.push(textDisplay(`-# ${footer} ${WIDTH_PADDING}`))
 
   if (buttons.length > 0) {
-    // Split into balanced rows (max 3 buttons per row for clean mobile/desktop alignment)
-    const rowSize = buttons.length === 4 ? 2 : 3
-    for (let i = 0; i < buttons.length; i += rowSize) {
-      innerComponents.push(actionRow(buttons.slice(i, i + rowSize)))
+    // Keep up to 5 buttons cleanly on a single row (Discord native ActionRow max)
+    for (let i = 0; i < buttons.length; i += 5) {
+      innerComponents.push(actionRow(buttons.slice(i, i + 5)))
     }
   }
 
-  const payload = {
+  return {
     flags: IS_COMPONENTS_V2 | (ephemeral ? 1 << 6 : 0),
     components: [
       {
@@ -82,8 +116,6 @@ function buildHudCard ({
       }
     ]
   }
-
-  return payload
 }
 
 function defaultFooterButtons (extraButtons = []) {
@@ -102,18 +134,44 @@ function formatPad (size) {
   return '?'
 }
 
+function formatStationBadge (row) {
+  if (row?.stationType === 'FleetCarrier') return '`FC`'
+  return `\`${formatPad(row?.maxLandingPadSize)}\``
+}
+
+function formatNumber (val) {
+  return Number(val || 0).toLocaleString('en-US')
+}
+
 function formatCredits (val) {
-  return `${Number(val || 0).toLocaleString('en-US')} CR`
+  return `${formatNumber(val)} CR`
+}
+
+function formatRelativeTime (isoString) {
+  if (!isoString) return ''
+  const ms = Date.parse(isoString)
+  if (!Number.isFinite(ms)) return ''
+  return ` • <t:${Math.floor(ms / 1000)}:R>`
 }
 
 module.exports = {
   IS_COMPONENTS_V2,
   ACCENT_ED_ORANGE,
   ACCENT_ED_CYAN,
+  ACCENT_ED_GREEN,
   ACCENT_ED_ERROR,
+  DEFAULT_THUMBNAIL_URL,
+  textDisplay,
+  separator,
+  thumbnail,
+  section,
   buildHudCard,
   linkButton,
+  actionRow,
   defaultFooterButtons,
   formatPad,
-  formatCredits
+  formatStationBadge,
+  formatNumber,
+  formatCredits,
+  formatRelativeTime
 }

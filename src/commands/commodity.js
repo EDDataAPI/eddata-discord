@@ -6,7 +6,11 @@ const {
   linkButton,
   defaultFooterButtons,
   formatCredits,
+  formatNumber,
+  formatStationBadge,
+  formatRelativeTime,
   ACCENT_ED_CYAN,
+  ACCENT_ED_GREEN,
   ACCENT_ED_ERROR
 } = require('../ui/components-v2')
 
@@ -20,6 +24,16 @@ const data = new SlashCommandBuilder()
       .setAutocomplete(true)
   )
 
+function formatMarketLine (row, mode, idx) {
+  const price = mode === 'sell' ? formatCredits(row.sellPrice) : formatCredits(row.buyPrice)
+  const qty = mode === 'sell'
+    ? `Demand: **${formatNumber(row.demand)}**`
+    : `Stock: **${formatNumber(row.stock)}**`
+  const badge = formatStationBadge(row)
+  const age = formatRelativeTime(row.updatedAt)
+  return `**${idx + 1}.** \`${price}\` — **${row.stationName}** (${row.systemName}) ${badge}\n-# ${qty}${age}`
+}
+
 async function execute (interaction) {
   const name = interaction.options.getString('name', true).trim().toLowerCase()
   const [imports, exports] = await Promise.all([
@@ -27,12 +41,15 @@ async function execute (interaction) {
     apiGet(`/v2/commodity/name/${encodeURIComponent(name)}/exports`, { limit: 3 })
   ])
 
-  const bestSell = Array.isArray(imports) && imports[0] ? imports[0] : null
-  const bestBuy = Array.isArray(exports) && exports[0] ? exports[0] : null
+  const topSell = Array.isArray(imports) ? imports.slice(0, 3) : []
+  const topBuy = Array.isArray(exports) ? exports.slice(0, 3) : []
+  const bestSell = topSell[0] || null
+  const bestBuy = topBuy[0] || null
 
   if (!bestSell && !bestBuy) {
     return interaction.editReply(buildHudCard({
       title: `Commodity Not Found — ${name.toUpperCase()}`,
+      subtitle: 'Galaxy-wide live EDDN market scan',
       sections: [`No active market orders found for **${name}**.`],
       accentColor: ACCENT_ED_ERROR,
       buttons: defaultFooterButtons()
@@ -43,22 +60,44 @@ async function execute (interaction) {
     ? bestSell.sellPrice - bestBuy.buyPrice
     : null
 
-  const summary = [
-    bestBuy
-      ? `**Lowest Buy:** **${formatCredits(bestBuy.buyPrice)}** at ${bestBuy.stationName} (${bestBuy.systemName}) — Stock: ${Number(bestBuy.stock || 0).toLocaleString('en-US')}`
-      : '**Lowest Buy:** No active supply',
+  let spreadLine
+  if (spread !== null && spread > 0) {
+    spreadLine = `🟢 **Max Trade Profit:** \`+${formatCredits(spread)} / T\``
+  } else if (spread !== null && spread < 0) {
+    spreadLine = `⛏️ **Trade Spread:** \`${formatCredits(spread)} / T\` *(Mined / Rare — no positive buy → sell margin)*`
+  } else if (spread === 0) {
+    spreadLine = 'ℹ️ **Trade Spread:** `0 CR / T`'
+  } else {
+    spreadLine = 'ℹ️ **Market Profile:** One-way market (buy or sell side unavailable)'
+  }
+
+  const overview = [
     bestSell
-      ? `**Highest Sell:** **${formatCredits(bestSell.sellPrice)}** at ${bestSell.stationName} (${bestSell.systemName}) — Demand: ${Number(bestSell.demand || 0).toLocaleString('en-US')}`
-      : '**Highest Sell:** No active demand',
-    spread !== null ? `**Max Profit Spread:** **+${formatCredits(spread)} / T**` : null
-  ].filter(Boolean).join('\n')
+      ? `📈 **Best Sell:** \`${formatCredits(bestSell.sellPrice)}\` at **${bestSell.stationName}** (${bestSell.systemName})`
+      : '📈 **Best Sell:** No active demand',
+    bestBuy
+      ? `📉 **Lowest Buy:** \`${formatCredits(bestBuy.buyPrice)}\` at **${bestBuy.stationName}** (${bestBuy.systemName})`
+      : '📉 **Lowest Buy:** No active supply',
+    spreadLine
+  ].join('\n')
+
+  const sections = [overview]
+
+  if (topSell.length > 0) {
+    sections.push(`### 💰 Top Sell Markets (Highest Demand)\n${topSell.map((r, i) => formatMarketLine(r, 'sell', i)).join('\n')}`)
+  }
+
+  if (topBuy.length > 0) {
+    sections.push(`### 🛒 Lowest Buy Markets (Active Supply)\n${topBuy.map((r, i) => formatMarketLine(r, 'buy', i)).join('\n')}`)
+  }
 
   const webUrl = `${config.EDDATA_WWW_URL}/commodity/${encodeURIComponent(name)}`
 
   return interaction.editReply(buildHudCard({
-    title: `📦 Commodity Telemetry — ${name.toUpperCase()}`,
-    sections: [summary],
-    accentColor: ACCENT_ED_CYAN,
+    title: `📦 ${name.toUpperCase()}`,
+    subtitle: 'Live Commodity Market Telemetry • Galaxy-wide',
+    sections,
+    accentColor: spread !== null && spread > 0 ? ACCENT_ED_GREEN : ACCENT_ED_CYAN,
     buttons: defaultFooterButtons([linkButton('Commodity Page', webUrl)])
   }))
 }

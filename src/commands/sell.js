@@ -6,8 +6,10 @@ const {
   buildHudCard,
   linkButton,
   defaultFooterButtons,
-  formatPad,
+  formatStationBadge,
+  formatNumber,
   formatCredits,
+  formatRelativeTime,
   ACCENT_ED_ORANGE,
   ACCENT_ED_ERROR
 } = require('../ui/components-v2')
@@ -115,22 +117,24 @@ function buildTradeCommand (mode) {
     const lines = top.map((row, idx) => {
       const price = isSell ? formatCredits(row.sellPrice) : formatCredits(row.buyPrice)
       const volume = isSell
-        ? `Demand: **${Number(row.demand || 0).toLocaleString('en-US')}**`
-        : `Stock: **${Number(row.stock || 0).toLocaleString('en-US')}**`
+        ? `Demand: **${formatNumber(row.demand)}**`
+        : `Stock: **${formatNumber(row.stock)}**`
       const dist = row.distance !== undefined && row.distance !== null ? ` • ${row.distance} Ly` : ''
-      const padLabel = formatPad(row.maxLandingPadSize)
+      const badge = formatStationBadge(row)
       const pp = row.controllingPower ? ` • ⚡ ${row.controllingPower}` : ''
-      return `**${idx + 1}. ${row.stationName}** (${row.systemName}${dist})\n` +
-        `> **${price}** • ${volume} • Pad \`${padLabel}\` • ${row.stationType || 'Station'}${pp}`
+      const age = formatRelativeTime(row.updatedAt)
+      return `**${idx + 1}.** \`${price}\` — **${row.stationName}** (${row.systemName}${dist}) ${badge}\n` +
+        `-# ${volume} • ${row.stationType || 'Station'}${pp}${age}`
     })
 
     const scopeLabel = system ? `within ${maxDistance} Ly of ${system}` : 'Galaxy-wide'
     const webUrl = `${config.EDDATA_WWW_URL}/commodity/${encodeURIComponent(commodity)}/${isSell ? 'importers' : 'exporters'}`
 
     return interaction.editReply(buildHudCard({
-      title: `${isSell ? '💰 Best Sell' : '🛒 Best Buy'} — ${commodity.toUpperCase()} (${scopeLabel})`,
-      sections: [lines.join('\n\n')],
-      footer: `EDData.app • Showing top ${top.length} of ${results.length} matching markets`,
+      title: `${isSell ? '💰 Best Sell' : '🛒 Best Buy'} — ${commodity.toUpperCase()}`,
+      subtitle: `${scopeLabel} • Top ${top.length} of ${results.length} matching markets`,
+      sections: [lines.join('\n')],
+      footer: 'EDData.app • Live EDDN Trade Telemetry',
       accentColor: ACCENT_ED_ORANGE,
       buttons: defaultFooterButtons([linkButton('View on EDData', webUrl)])
     }))

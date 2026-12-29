@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (1.2.0)
+- Redesigned Discord Components V2 HUD cards (`src/ui/components-v2.js`) with a native `Section` (`type: 9`) + EDData `Thumbnail` (`type: 11`) header, inline Braille width padding (removing the empty gap above buttons), and single-row ActionRow button layout (up to 5 buttons per row).
+- Upgraded `/commodity`, `/sell`, and `/buy` layouts with price code pills, pad/carrier badges, relative Discord timestamps (`<t:unix:R>`), and top-3 buy & sell market breakdowns in `/commodity`.
+
+### Fixed (1.2.0)
+- Fixed negative profit spreads in `/commodity` rendering as `+-321,186 CR / T`; negative spreads now display a clear mined/rare commodity profile instead.
+
 ### Added (1.1.0)
 - Added internal Prometheus `/metrics` endpoint (`@prometheus-io/client`, `src/metrics.js`) on port `3004` exposing default Node.js runtime metrics, Discord gateway readiness, WebSocket ping, guild count, and slash command execution counters (`ok`, `error`, `rate_limited`).
 
