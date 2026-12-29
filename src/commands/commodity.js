@@ -84,11 +84,11 @@ async function execute (interaction) {
   const sections = [overview]
 
   if (topSell.length > 0) {
-    sections.push(`### 💰 Top Sell Markets (Highest Demand)\n${topSell.map((r, i) => formatMarketLine(r, 'sell', i)).join('\n')}`)
+    sections.push(`### 💰 Top Sell Markets (Highest Sell Price)\n${topSell.map((r, i) => formatMarketLine(r, 'sell', i)).join('\n')}`)
   }
 
   if (topBuy.length > 0) {
-    sections.push(`### 🛒 Lowest Buy Markets (Active Supply)\n${topBuy.map((r, i) => formatMarketLine(r, 'buy', i)).join('\n')}`)
+    sections.push(`### 🛒 Lowest Buy Markets (Lowest Buy Price)\n${topBuy.map((r, i) => formatMarketLine(r, 'buy', i)).join('\n')}`)
   }
 
   const webUrl = `${config.EDDATA_WWW_URL}/commodity/${encodeURIComponent(name)}`

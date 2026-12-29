@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (1.2.1)
+- Corrected `/commodity` section headings to `(Highest Sell Price)` and `(Lowest Buy Price)` to accurately reflect price-sorted market results.
+
 ### Changed (1.2.0)
 - Redesigned Discord Components V2 HUD cards (`src/ui/components-v2.js`) with a native `Section` (`type: 9`) + EDData `Thumbnail` (`type: 11`) header, inline Braille width padding (removing the empty gap above buttons), and single-row ActionRow button layout (up to 5 buttons per row).
 - Upgraded `/commodity`, `/sell`, and `/buy` layouts with price code pills, pad/carrier badges, relative Discord timestamps (`<t:unix:R>`), and top-3 buy & sell market breakdowns in `/commodity`.
