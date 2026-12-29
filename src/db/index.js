@@ -33,9 +33,17 @@ db.exec(`
     homeSystem TEXT,
     defaultPad INTEGER,
     includeCarriers INTEGER,
+    carrierCallsign TEXT,
     updatedAt TEXT
   );
 `)
+
+// Non-destructive migration for existing bot.db instances
+try {
+  db.exec('ALTER TABLE user_profiles ADD COLUMN carrierCallsign TEXT')
+} catch {
+  // Column already exists
+}
 
 logger.info({ dbPath }, 'Initialized bot SQLite database')
 
@@ -59,13 +67,14 @@ const markGalnetPublishedStmt = db.prepare('INSERT OR IGNORE INTO published_galn
 
 const selectUserProfileStmt = db.prepare('SELECT * FROM user_profiles WHERE userId = ?')
 const upsertUserProfileStmt = db.prepare(`
-  INSERT INTO user_profiles (userId, cmdrName, homeSystem, defaultPad, includeCarriers, updatedAt)
-  VALUES (@userId, @cmdrName, @homeSystem, @defaultPad, @includeCarriers, @updatedAt)
+  INSERT INTO user_profiles (userId, cmdrName, homeSystem, defaultPad, includeCarriers, carrierCallsign, updatedAt)
+  VALUES (@userId, @cmdrName, @homeSystem, @defaultPad, @includeCarriers, @carrierCallsign, @updatedAt)
   ON CONFLICT(userId) DO UPDATE SET
     cmdrName = COALESCE(@cmdrName, user_profiles.cmdrName),
     homeSystem = COALESCE(@homeSystem, user_profiles.homeSystem),
     defaultPad = COALESCE(@defaultPad, user_profiles.defaultPad),
     includeCarriers = COALESCE(@includeCarriers, user_profiles.includeCarriers),
+    carrierCallsign = COALESCE(@carrierCallsign, user_profiles.carrierCallsign),
     updatedAt = @updatedAt
 `)
 const deleteUserProfileStmt = db.prepare('DELETE FROM user_profiles WHERE userId = ?')
@@ -115,7 +124,8 @@ function upsertUserProfile (userId, {
   cmdrName = null,
   homeSystem = null,
   defaultPad = null,
-  includeCarriers = null
+  includeCarriers = null,
+  carrierCallsign = null
 }) {
   upsertUserProfileStmt.run({
     userId,
@@ -123,6 +133,7 @@ function upsertUserProfile (userId, {
     homeSystem,
     defaultPad,
     includeCarriers: includeCarriers === null ? null : (includeCarriers ? 1 : 0),
+    carrierCallsign,
     updatedAt: new Date().toISOString()
   })
 }

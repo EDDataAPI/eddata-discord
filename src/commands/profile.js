@@ -1,5 +1,6 @@
 const { SlashCommandBuilder } = require('discord.js')
 const { getUserProfile, upsertUserProfile, resetUserProfile } = require('../db')
+const { apiGet } = require('../api/eddata-client')
 const {
   isAuthBridgeConfigured,
   createFrontierLink,
@@ -70,6 +71,12 @@ const data = new SlashCommandBuilder()
           .setMaxLength(48)
           .setRequired(false)
       )
+      .addStringOption(opt =>
+        opt.setName('carrier')
+          .setDescription('Optional Fleet Carrier callsign (e.g. X1Y-2Z3) for EDDN fallback lookup')
+          .setMaxLength(16)
+          .setRequired(false)
+      )
   )
   .addSubcommand(sub =>
     sub.setName('reset')
@@ -89,6 +96,7 @@ function renderLocalPrefs (profile) {
     `**Fallback System:** \`${profile.homeSystem || 'Not set'}\``,
     `**Default Landing Pad:** \`${profile.defaultPad ? `${formatPad(profile.defaultPad)}+` : 'Any'}\``,
     `**Fleet Carriers:** \`${carrierLabel}\``,
+    profile.carrierCallsign ? `**Saved Carrier Callsign:** \`${profile.carrierCallsign}\`` : null,
     profile.updatedAt ? `-# Updated${formatRelativeTime(profile.updatedAt)}` : null
   ].filter(Boolean).join('\n')
 }
@@ -151,54 +159,75 @@ async function execute (interaction) {
   }
 
   if (sub === 'carrier') {
-    const fcData = await getFrontierCarrier(userId)
-    if (!fcData?.linked) {
-      return interaction.editReply(buildHudCard({
-        title: '🚀 Fleet Carrier — Not Linked',
-        subtitle: 'Frontier account required',
-        sections: ['Link your Frontier account first using **`/profile link`** to view live Fleet Carrier telemetry.'],
-        accentColor: ACCENT_ED_ORANGE,
-        buttons: defaultFooterButtons(),
-        ephemeral: true
-      }))
-    }
+    const [fcData, localProfile] = await Promise.all([
+      getFrontierCarrier(userId),
+      Promise.resolve(getUserProfile(userId))
+    ])
 
-    if (fcData.tokenExpired) {
+    if (fcData?.tokenExpired) {
       return interaction.editReply(buildHudCard({
         title: '🚀 Frontier Session Expired',
         subtitle: 'Re-authentication required',
-        sections: ['Your Frontier OAuth2 session expired. Run **`/profile link`** to refresh it.'],
+        sections: ['Your Frontier OAuth2 session expired. Run **/profile link** to refresh it.'],
         accentColor: ACCENT_ED_ERROR,
         buttons: defaultFooterButtons(),
         ephemeral: true
       }))
     }
 
-    if (!fcData.hasCarrier || !fcData.carrier) {
+    if (fcData?.hasCarrier && fcData.carrier) {
+      const fc = fcData.carrier
+      const lines = [
+        `**Carrier:** **${fc.name}** (\`${fc.callsign || '?'}\`)`,
+        `**Current System:** \`${fc.currentStarSystem || 'Unknown'}\``,
+        `**Tritium Fuel:** \`${formatNumber(fc.fuel)} / 1,000 T\` • **Cargo:** \`${formatNumber(fc.cargoCount)} T\``,
+        `**Carrier Balance:** \`${formatCredits(fc.balance)}\``,
+        `**Docking Access:** \`${fc.dockingAccess || 'Unknown'}\` • **State:** \`${fc.state || 'Normal'}\``
+      ].join('\n')
+
       return interaction.editReply(buildHudCard({
-        title: '🚀 No Fleet Carrier Found',
-        subtitle: 'Frontier Companion API',
-        sections: ['No Fleet Carrier is currently associated with your linked Frontier Commander.'],
+        title: `🚀 ${fc.name} (${fc.callsign || 'FC'})`,
+        subtitle: 'Live Fleet Carrier Telemetry • Frontier CAPI',
+        sections: [lines],
         accentColor: ACCENT_ED_CYAN,
         buttons: defaultFooterButtons(),
         ephemeral: true
       }))
     }
 
-    const fc = fcData.carrier
-    const lines = [
-      `**Carrier:** **${fc.name}** (\`${fc.callsign || '?'}\`)`,
-      `**Current System:** \`${fc.currentStarSystem || 'Unknown'}\``,
-      `**Tritium Fuel:** \`${formatNumber(fc.fuel)} / 1,000 T\` • **Cargo:** \`${formatNumber(fc.cargoCount)} T\``,
-      `**Carrier Balance:** \`${formatCredits(fc.balance)}\``,
-      `**Docking Access:** \`${fc.dockingAccess || 'Unknown'}\` • **State:** \`${fc.state || 'Normal'}\``
-    ].join('\n')
+    // Fallback: look up saved Fleet Carrier callsign in EDData EDDN database
+    if (localProfile?.carrierCallsign) {
+      const matches = await apiGet(`/v2/search/station/name/${encodeURIComponent(localProfile.carrierCallsign)}`).catch(() => null)
+      const eddnFc = Array.isArray(matches)
+        ? matches.find(s => s.stationType === 'FleetCarrier' || s.stationName?.toUpperCase() === localProfile.carrierCallsign.toUpperCase())
+        : null
+      if (eddnFc) {
+        const lines = [
+          `**Callsign:** \`${eddnFc.stationName}\``,
+          `**Current System:** \`${eddnFc.systemName || 'Unknown'}\``,
+          `**Docking Access:** \`${eddnFc.carrierDockingAccess || 'Unknown'}\``,
+          eddnFc.updatedAt ? `-# Last seen on EDDN${formatRelativeTime(eddnFc.updatedAt)}` : null
+        ].filter(Boolean).join('\n')
+
+        return interaction.editReply(buildHudCard({
+          title: `🚀 ${eddnFc.stationName}`,
+          subtitle: 'Live Fleet Carrier Telemetry • EDDN Database Fallback',
+          sections: [lines],
+          accentColor: ACCENT_ED_CYAN,
+          buttons: defaultFooterButtons(),
+          ephemeral: true
+        }))
+      }
+    }
 
     return interaction.editReply(buildHudCard({
-      title: `🚀 ${fc.name} (${fc.callsign || 'FC'})`,
-      subtitle: 'Live Fleet Carrier Telemetry • Frontier CAPI',
-      sections: [lines],
-      accentColor: ACCENT_ED_CYAN,
+      title: '🚀 No Fleet Carrier Returned by Frontier CAPI',
+      subtitle: 'Frontier CAPI returned HTTP 204 No Content',
+      sections: [
+        'Frontier CAPI did not return a personal Fleet Carrier for your account (this can happen until you open Carrier Management in-game, or for Squadron Carriers).',
+        'Tip: Save your carrier callsign with **`/profile set carrier:XXX-YYY`** to look it up automatically from EDData\'s live EDDN database.'
+      ],
+      accentColor: ACCENT_ED_ORANGE,
       buttons: defaultFooterButtons(),
       ephemeral: true
     }))
@@ -209,12 +238,13 @@ async function execute (interaction) {
     const pad = interaction.options.getInteger('pad')
     const carriers = interaction.options.getBoolean('carriers')
     const cmdrName = interaction.options.getString('cmdr_name')?.trim() || null
+    const carrierCallsign = interaction.options.getString('carrier')?.trim().toUpperCase() || null
 
-    if (system === null && pad === null && carriers === null && cmdrName === null) {
+    if (system === null && pad === null && carriers === null && cmdrName === null && carrierCallsign === null) {
       return interaction.editReply(buildHudCard({
         title: '🧑‍🚀 Commander Profile',
         subtitle: 'No changes provided',
-        sections: ['Please specify at least one option (`system`, `pad`, `carriers`, or `cmdr_name`).'],
+        sections: ['Please specify at least one option (`system`, `pad`, `carriers`, `carrier`, or `cmdr_name`).'],
         accentColor: ACCENT_ED_ORANGE,
         buttons: defaultFooterButtons(),
         ephemeral: true
@@ -225,7 +255,8 @@ async function execute (interaction) {
       cmdrName,
       homeSystem: system,
       defaultPad: pad,
-      includeCarriers: carriers
+      includeCarriers: carriers,
+      carrierCallsign
     })
 
     const updated = getUserProfile(userId)
@@ -278,6 +309,17 @@ async function execute (interaction) {
         `**Active Ship:** ${shipLabel}`,
         frontier.credits !== null ? `**Credits:** \`${formatCredits(frontier.credits)}\`` : null
       ].filter(Boolean).join('\n'))
+
+      if (frontier.squadron?.name) {
+        const sq = frontier.squadron
+        const sqTitle = sq.tag ? `**${sq.name}** \`[${sq.tag}]\`` : `**${sq.name}**`
+        sections.push([
+          '### 🛡️ Squadron',
+          `${sqTitle}${sq.rank ? ` • Rank: \`${sq.rank}\`` : ''}`,
+          sq.powerName ? `**Power:** ${sq.powerName}${sq.memberCount ? ` • **Members:** \`${formatNumber(sq.memberCount)}\`` : ''}` : (sq.memberCount ? `**Members:** \`${formatNumber(sq.memberCount)}\`` : null),
+          sq.homeSystem ? `**Home System:** \`${sq.homeSystem}\`` : null
+        ].filter(Boolean).join('\n'))
+      }
     }
   } else {
     sections.push('### 🔗 Frontier Account (Not Linked)\nRun **`/profile link`** to connect your Frontier account for automatic live location & Fleet Carrier telemetry.')

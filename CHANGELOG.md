@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (1.5.0)
+- Added live **Squadron** section (`name`, `[TAG]`, `rank`, `power`, `members`, `homeSystem`) to `/profile view` via Frontier CAPI.
+- Added optional `carrier` callsign setting in `/profile set` (`carrierCallsign` column in `user_profiles`) with automatic EDDN database fallback in `/profile carrier` when Frontier CAPI returns `204 No Content`.
+
 ### Added (1.4.0)
 - Added Frontier OAuth2 account linking via `eddata-auth`: `/profile link`, `/profile unlink`, `/profile carrier`, and live Frontier CAPI status (CMDR name, live location, docked station, active ship, credits) in `/profile view`.
 - Automatically resolved live Frontier CAPI `currentSystem` in `/nearest`, `/sell`, and `/buy` when no explicit `system` parameter is given.
