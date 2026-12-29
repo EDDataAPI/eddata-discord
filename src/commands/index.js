@@ -9,6 +9,9 @@ const status = require('./status')
 const setup = require('./setup')
 const profile = require('./profile')
 const mining = require('./mining')
+const ship = require('./ship')
+const mod = require('./module')
+const loop = require('./loop')
 
 const allCommands = [
   sell,
@@ -21,7 +24,10 @@ const allCommands = [
   status,
   setup,
   profile,
-  mining
+  mining,
+  ship,
+  mod,
+  loop
 ]
 
 const commandMap = new Map(allCommands.map(cmd => [cmd.data.name, cmd]))

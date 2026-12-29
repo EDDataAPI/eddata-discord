@@ -80,8 +80,15 @@ const data = new SlashCommandBuilder()
   )
   .addIntegerOption(opt =>
     opt.setName('max_distance')
-      .setDescription('Maximum distance in light-years (default: 150 Ly)')
+      .setDescription('Maximum distance in light-years for rings (default: 150 Ly)')
       .setMinValue(10)
+      .setMaxValue(2000)
+      .setRequired(false)
+  )
+  .addIntegerOption(opt =>
+    opt.setName('max_sell_distance')
+      .setDescription('Maximum distance in Ly for top sell stations (0 = galaxy-wide, default = max_distance)')
+      .setMinValue(0)
       .setMaxValue(2000)
       .setRequired(false)
   )
@@ -94,6 +101,7 @@ async function execute (interaction) {
   const ringType = interaction.options.getString('ring_type') || undefined
   const minHotspots = interaction.options.getInteger('min_hotspots') || 1
   const maxDistance = interaction.options.getInteger('max_distance') || 150
+  const maxSellDistance = interaction.options.getInteger('max_sell_distance')
 
   const userProfile = getUserProfile(interaction.user.id)
   const guildCfg = getGuildConfig(interaction.guildId)
@@ -112,6 +120,7 @@ async function execute (interaction) {
   if (system) {
     params.systemName = system
     params.maxDistance = maxDistance
+    if (maxSellDistance !== null) params.maxSellDistance = maxSellDistance
   }
   if (reserve) params.reserveLevel = reserve
   if (ringType) params.ringClass = ringType

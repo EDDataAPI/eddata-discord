@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (1.11.0)
+- Added `/ship`, `/module`, and `/loop` slash commands powered by `/v2/shipyard/*`, `/v2/outfitting/*`, and `/v2/trade/loops`.
+- Added `max_sell_distance` option to `/mining` so Commanders can filter `bestSell` station range independently of ring search radius.
+
 ### Added (1.10.0)
 - Added `/mining <mineral> [system] [reserve] [ring_type] [min_hotspots] [max_distance]` command querying `/v2/mining/hotspots` with automatic live Frontier CAPI / Profile / Server origin resolution, highlighted `#1` ring section, and live top sell station prices.
 
