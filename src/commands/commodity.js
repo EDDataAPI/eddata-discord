@@ -3,6 +3,7 @@ const config = require('../config')
 const { apiGet } = require('../api/eddata-client')
 const {
   buildHudCard,
+  section,
   linkButton,
   defaultFooterButtons,
   formatCredits,
@@ -81,21 +82,26 @@ async function execute (interaction) {
     spreadLine
   ].join('\n')
 
+  const webUrl = `${config.EDDATA_WWW_URL}/commodity/${encodeURIComponent(name)}`
   const sections = [overview]
 
   if (topSell.length > 0) {
-    sections.push(`### 💰 Top Sell Markets (Highest Sell Price)\n${topSell.map((r, i) => formatMarketLine(r, 'sell', i)).join('\n')}`)
+    sections.push(section([
+      '### 💰 Top Sell Markets (Highest Sell Price)',
+      topSell.map((r, i) => formatMarketLine(r, 'sell', i)).join('\n')
+    ], linkButton('All Sell Orders', `${webUrl}/importers`)))
   }
 
   if (topBuy.length > 0) {
-    sections.push(`### 🛒 Lowest Buy Markets (Lowest Buy Price)\n${topBuy.map((r, i) => formatMarketLine(r, 'buy', i)).join('\n')}`)
+    sections.push(section([
+      '### 🛒 Lowest Buy Markets (Lowest Buy Price)',
+      topBuy.map((r, i) => formatMarketLine(r, 'buy', i)).join('\n')
+    ], linkButton('All Buy Orders', `${webUrl}/exporters`)))
   }
-
-  const webUrl = `${config.EDDATA_WWW_URL}/commodity/${encodeURIComponent(name)}`
 
   return interaction.editReply(buildHudCard({
     title: `📦 ${name.toUpperCase()}`,
-    subtitle: 'Live Commodity Market Telemetry • Galaxy-wide',
+    headerInfo: 'Live Commodity Market Telemetry • **Galaxy-wide**',
     sections,
     accentColor: spread !== null && spread > 0 ? ACCENT_ED_GREEN : ACCENT_ED_CYAN,
     buttons: defaultFooterButtons([linkButton('Commodity Page', webUrl)])

@@ -5,6 +5,8 @@ const {
   buildHudCard,
   linkButton,
   defaultFooterButtons,
+  formatNumber,
+  formatRelativeTime,
   ACCENT_ED_ORANGE
 } = require('../ui/components-v2')
 
@@ -41,18 +43,25 @@ async function execute (interaction) {
     return true
   })
 
-  const top = filtered.slice(0, 10)
+  const top = filtered.slice(0, 8)
   const body = top.length > 0
     ? top.map((c, idx) =>
-        `**${idx + 1}. ${c.stationName}** — ${c.systemName || 'System unknown'} • Access: \`${c.carrierDockingAccess || 'unknown'}\``
+        `**${idx + 1}.** \`${c.stationName}\` — **${c.systemName || 'System unknown'}**\n` +
+        `-# Docking: \`${c.carrierDockingAccess || 'unknown'}\`${formatRelativeTime(c.updatedAt)}`
     ).join('\n')
     : 'No matching Fleet Carriers found.'
 
+  const filterSummary = [
+    query ? `Query: \`${query}\`` : null,
+    access ? `Access: \`${access}\`` : null
+  ].filter(Boolean).join(' • ')
+
   return interaction.editReply(buildHudCard({
-    title: `🚀 Live Fleet Carriers (${filtered.length} matching)`,
+    title: '🚀 Live Fleet Carriers',
+    headerInfo: `**${formatNumber(filtered.length)} matching**${filterSummary ? ` • ${filterSummary}` : ''} • Showing top ${top.length}`,
     sections: [body],
     accentColor: ACCENT_ED_ORANGE,
-    buttons: defaultFooterButtons([linkButton('Fleet Carriers Page', `${config.EDDATA_WWW_URL}/fleetcarriers`)])
+    buttons: defaultFooterButtons([linkButton('All Carriers', `${config.EDDATA_WWW_URL}/fleetcarriers`)])
   }))
 }
 

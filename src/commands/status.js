@@ -4,9 +4,12 @@ const config = require('../config')
 const { apiGet } = require('../api/eddata-client')
 const {
   buildHudCard,
+  section,
   linkButton,
-  defaultFooterButtons,
-  ACCENT_ED_CYAN
+  formatNumber,
+  formatRelativeTime,
+  ACCENT_ED_CYAN,
+  ACCENT_ED_GREEN
 } = require('../ui/components-v2')
 
 const data = new SlashCommandBuilder()
@@ -27,23 +30,47 @@ async function execute (interaction) {
   const orders = stats?.trade?.orders || 0
   const markets = stats?.trade?.markets || 0
   const memMB = Math.round(process.memoryUsage().rss / 1024 / 1024)
+  const pingMs = Math.max(0, Math.round(interaction.client.ws.ping || 0))
+  const dbOk = Boolean(dbHealth?.database?.connected)
+  const updatedStr = stats?.timestamp ? formatRelativeTime(stats.timestamp) : ''
 
-  const summary = [
-    `**Bot Version:** \`v${Package.version}\` • **API Version:** \`v${version?.version || '?'}\``,
-    `**Connected Servers:** \`${guilds.size}\` • **Bot RAM:** \`${memMB} MB\``,
-    `**Database Status:** ${dbHealth?.database?.connected ? '🟢 Connected' : '🟠 Unknown'}`
-  ].join('\n')
+  const servicesSection = section([
+    '### ⚙️ Services & Runtime',
+    [
+      `🤖 **Discord Bot:** \`v${Package.version}\` (\`${memMB} MB\` RAM • \`${guilds.size}\` Servers • \`${pingMs} ms\`)`,
+      `🔌 **REST API:** \`v${version?.version || '?'}\``,
+      `🗄️ **SQLite Databases:** ${dbOk ? '🟢 Connected (WAL)' : '🟠 Checking…'}`
+    ].join('\n')
+  ], linkButton('Uptime Monitor', config.EDDATA_STATUS_URL))
 
-  const dbLines = [
-    `**Star Systems:** \`${systems.toLocaleString('en-US')}\` • **Stations:** \`${stations.toLocaleString('en-US')}\` • **Fleet Carriers:** \`${carriers.toLocaleString('en-US')}\``,
-    `**Trade Orders:** \`${orders.toLocaleString('en-US')}\` • **Active Markets:** \`${markets.toLocaleString('en-US')}\``
-  ].join('\n')
+  const galaxySection = section([
+    '### 🌌 Live Galaxy Telemetry',
+    [
+      `✨ **Star Systems:** \`${formatNumber(systems)}\``,
+      `🛰️ **Stations:** \`${formatNumber(stations)}\``,
+      `🚀 **Fleet Carriers:** \`${formatNumber(carriers)}\``,
+      `🏪 **Active Markets:** \`${formatNumber(markets)}\``,
+      `📦 **Trade Orders:** \`${formatNumber(orders)}\``
+    ].join('\n'),
+    updatedStr ? `-# Stats refreshed${updatedStr}` : null
+  ], linkButton('Live Metrics', 'https://metrics.eddata.app'))
+
+  const devSection = section([
+    '### 📖 Developer & OpenAPI 3.1',
+    'Open REST API v2 • Live EDDN Ingestion • `180 req/min`'
+  ], linkButton('API Docs', `${config.EDDATA_WWW_URL}/api-docs`))
 
   return interaction.editReply(buildHudCard({
     title: '📡 EDData Platform Status',
-    sections: [summary, dbLines],
-    accentColor: ACCENT_ED_CYAN,
-    buttons: defaultFooterButtons([linkButton('API Docs', `${config.EDDATA_WWW_URL}/api-docs`)])
+    headerInfo: dbOk ? '🟢 **All Systems Operational**' : '🟠 **Degraded Telemetry**',
+    sections: [servicesSection, galaxySection, devSection],
+    accentColor: dbOk ? ACCENT_ED_GREEN : ACCENT_ED_CYAN,
+    buttons: [
+      linkButton('EDData.app', config.EDDATA_WWW_URL),
+      linkButton('Live Metrics', 'https://metrics.eddata.app'),
+      linkButton('Status', config.EDDATA_STATUS_URL),
+      linkButton('Donate', config.EDDATA_DONATE_URL)
+    ]
   }))
 }
 

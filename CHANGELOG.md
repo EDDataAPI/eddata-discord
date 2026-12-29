@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (1.6.0)
+- Redesigned `/status`, `/system`, and `/carriers` with rich Discord Components V2 `Section` (`type: 9`) blocks paired with right-aligned `LinkButton` accessories (`Uptime Monitor`, `Live Metrics`, `API Docs`, `System Map`), clean per-line stats, and live `metrics.eddata.app` integration.
+
 ### Changed (1.5.1)
 - Made the current/origin star system prominent at full readable size (`headerInfo`) in `/nearest`, `/sell`, and `/buy` (with live Frontier / Profile / Server source indicator) and added a direct `System` link button in `/nearest`.
 
