@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed (1.0.1)
+- Added an `uncaughtException` handler in `src/index.js` that logs fatal errors via `pino` and triggers graceful shutdown (`client.destroy()` and SQLite close).
+
 ### Added (1.0.0)
 - Initial release of `eddata-discord` powered by `discord.js`, `pino`, `better-sqlite3`, `node-cron`, `rate-limiter-flexible`, and `zod` on Node.js 26 / Debian 13 (`node:26-trixie-slim`).
 - Added 9 slash commands with live autocomplete and Discord Components V2 HUD cards: `/sell`, `/buy`, `/commodity`, `/system`, `/nearest`, `/carriers`, `/galnet`, `/status`, and `/setup`.

@@ -160,6 +160,10 @@ async function shutdown (signal) {
 process.on('SIGTERM', () => shutdown('SIGTERM'))
 process.on('SIGINT', () => shutdown('SIGINT'))
 process.on('unhandledRejection', (err) => logger.error({ err }, 'Unhandled rejection'))
+process.on('uncaughtException', (err) => {
+  logger.fatal({ err }, 'Uncaught exception — shutting down')
+  shutdown('uncaughtException')
+})
 
 ;(async () => {
   try {
