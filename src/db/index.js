@@ -27,6 +27,14 @@ db.exec(`
     articleId TEXT PRIMARY KEY,
     publishedAt TEXT
   );
+  CREATE TABLE IF NOT EXISTS user_profiles (
+    userId TEXT PRIMARY KEY,
+    cmdrName TEXT,
+    homeSystem TEXT,
+    defaultPad INTEGER,
+    includeCarriers INTEGER,
+    updatedAt TEXT
+  );
 `)
 
 logger.info({ dbPath }, 'Initialized bot SQLite database')
@@ -48,6 +56,19 @@ const clearGuildFieldStmts = {
 const deleteGuildStmt = db.prepare('DELETE FROM guilds WHERE guildId = ?')
 const isGalnetPublishedStmt = db.prepare('SELECT 1 FROM published_galnet WHERE articleId = ?')
 const markGalnetPublishedStmt = db.prepare('INSERT OR IGNORE INTO published_galnet (articleId, publishedAt) VALUES (?, ?)')
+
+const selectUserProfileStmt = db.prepare('SELECT * FROM user_profiles WHERE userId = ?')
+const upsertUserProfileStmt = db.prepare(`
+  INSERT INTO user_profiles (userId, cmdrName, homeSystem, defaultPad, includeCarriers, updatedAt)
+  VALUES (@userId, @cmdrName, @homeSystem, @defaultPad, @includeCarriers, @updatedAt)
+  ON CONFLICT(userId) DO UPDATE SET
+    cmdrName = COALESCE(@cmdrName, user_profiles.cmdrName),
+    homeSystem = COALESCE(@homeSystem, user_profiles.homeSystem),
+    defaultPad = COALESCE(@defaultPad, user_profiles.defaultPad),
+    includeCarriers = COALESCE(@includeCarriers, user_profiles.includeCarriers),
+    updatedAt = @updatedAt
+`)
+const deleteUserProfileStmt = db.prepare('DELETE FROM user_profiles WHERE userId = ?')
 
 function getGuildConfig (guildId) {
   if (!guildId) return null
@@ -85,6 +106,32 @@ function markGalnetPublished (articleId) {
   markGalnetPublishedStmt.run(articleId, new Date().toISOString())
 }
 
+function getUserProfile (userId) {
+  if (!userId) return null
+  return selectUserProfileStmt.get(userId) || null
+}
+
+function upsertUserProfile (userId, {
+  cmdrName = null,
+  homeSystem = null,
+  defaultPad = null,
+  includeCarriers = null
+}) {
+  upsertUserProfileStmt.run({
+    userId,
+    cmdrName,
+    homeSystem,
+    defaultPad,
+    includeCarriers: includeCarriers === null ? null : (includeCarriers ? 1 : 0),
+    updatedAt: new Date().toISOString()
+  })
+}
+
+function resetUserProfile (userId) {
+  if (!userId) return
+  deleteUserProfileStmt.run(userId)
+}
+
 function closeDb () {
   try {
     if (db.open) db.close()
@@ -99,5 +146,8 @@ module.exports = {
   getGalnetSubscribedGuilds,
   isGalnetPublished,
   markGalnetPublished,
+  getUserProfile,
+  upsertUserProfile,
+  resetUserProfile,
   closeDb
 }

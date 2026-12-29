@@ -84,7 +84,7 @@ client.on('interactionCreate', async (interaction) => {
     return
   }
 
-  const isEphemeral = interaction.commandName === 'setup'
+  const isEphemeral = interaction.commandName === 'setup' || interaction.commandName === 'profile'
   try {
     await interaction.deferReply({ flags: isEphemeral ? 1 << 6 : 0 })
     await command.execute(interaction)

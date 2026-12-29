@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (1.3.0)
+- Added per-user Commander profile management (`/profile set`, `/profile view`, `/profile reset`) backed by `user_profiles` in `bot.db` (SQLite WAL).
+- Automatically applied personal Commander defaults (`homeSystem`, `defaultPad`, `includeCarriers`) in `/nearest`, `/sell`, and `/buy` (priority: explicit option > personal profile > server default).
+
 ### Changed (1.2.2)
 - Improved `/galnet` and automated GalNet feed cards to display full uncut articles (up to 3,400 chars), clean spaced paragraphs (`\n\n`), article headline in the card header, and Elite Dangerous lore dates (`17 DEC 3312`) with relative Discord timestamps.
 

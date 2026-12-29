@@ -1,7 +1,7 @@
 const { SlashCommandBuilder } = require('discord.js')
 const config = require('../config')
 const { apiGet } = require('../api/eddata-client')
-const { getGuildConfig } = require('../db')
+const { getGuildConfig, getUserProfile } = require('../db')
 const {
   buildHudCard,
   linkButton,
@@ -68,11 +68,15 @@ function buildTradeCommand (mode) {
 
   async function execute (interaction) {
     const commodity = interaction.options.getString('commodity', true).trim().toLowerCase()
+    const userProfile = getUserProfile(interaction.user.id)
     const guildCfg = getGuildConfig(interaction.guildId)
-    const system = interaction.options.getString('system')?.trim() || guildCfg?.homeSystem || null
+    const system = interaction.options.getString('system')?.trim() || userProfile?.homeSystem || guildCfg?.homeSystem || null
     const maxDistance = interaction.options.getInteger('max_distance') || 100
-    const pad = interaction.options.getInteger('pad')
-    const carriers = interaction.options.getBoolean('carriers')
+    const pad = interaction.options.getInteger('pad') || userProfile?.defaultPad || null
+    const explicitCarriers = interaction.options.getBoolean('carriers')
+    const carriers = explicitCarriers !== null
+      ? explicitCarriers
+      : (userProfile?.includeCarriers === 0 ? false : (userProfile?.includeCarriers === 1 ? true : null))
     const stationType = interaction.options.getString('station_type')
 
     const params = {

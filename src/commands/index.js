@@ -7,6 +7,7 @@ const carriers = require('./carriers')
 const galnet = require('./galnet')
 const status = require('./status')
 const setup = require('./setup')
+const profile = require('./profile')
 
 const allCommands = [
   sell,
@@ -17,7 +18,8 @@ const allCommands = [
   carriers,
   galnet,
   status,
-  setup
+  setup,
+  profile
 ]
 
 const commandMap = new Map(allCommands.map(cmd => [cmd.data.name, cmd]))
