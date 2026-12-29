@@ -26,6 +26,7 @@
 | `/commodity <name>` | Live market summary & max profit spread |
 | `/system <name>` | Star system coordinates, Powerplay state, stations & Fleet Carriers |
 | `/nearest <service> [system] [pad]` | Nearest Material Trader, Tech Broker, Interstellar Factors, Shipyard, Outfitting, etc. |
+| `/mining <mineral> [system] [reserve] [ring_type] [min_hotspots]` | Find planetary ring mining hotspots & best live sell stations |
 | `/carriers [search] [access]` | Search live Fleet Carriers & docking access |
 | `/galnet [count]` | Latest GalNet News articles |
 | `/status` | Live EDData platform health & database statistics |

@@ -8,6 +8,7 @@ const galnet = require('./galnet')
 const status = require('./status')
 const setup = require('./setup')
 const profile = require('./profile')
+const mining = require('./mining')
 
 const allCommands = [
   sell,
@@ -19,7 +20,8 @@ const allCommands = [
   galnet,
   status,
   setup,
-  profile
+  profile,
+  mining
 ]
 
 const commandMap = new Map(allCommands.map(cmd => [cmd.data.name, cmd]))

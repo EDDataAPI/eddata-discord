@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (1.10.0)
+- Added `/mining <mineral> [system] [reserve] [ring_type] [min_hotspots] [max_distance]` command querying `/v2/mining/hotspots` with automatic live Frontier CAPI / Profile / Server origin resolution, highlighted `#1` ring section, and live top sell station prices.
+
 ### Added (1.9.0)
 - Added built-in **Service Status & Uptime Alert Monitor** (`src/tasks/status-monitor.js`) probing **EDData API**, **EDData Web**, **EDData Auth**, and **EDDN Collector** every 60 seconds with anti-flap protection (2 consecutive failures before `DOWN` alert) and automatic `UP` recovery cards showing exact downtime duration and response latency.
 - Added `/setup alert-channel [channel]` to configure (or disable) the status alert channel per server, `/setup alert-test` to dispatch a live test card, and `alertChannelId` storage in `bot.db`.
