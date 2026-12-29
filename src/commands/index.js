@@ -1,0 +1,28 @@
+const sell = require('./sell')
+const buy = require('./buy')
+const commodity = require('./commodity')
+const system = require('./system')
+const nearest = require('./nearest')
+const carriers = require('./carriers')
+const galnet = require('./galnet')
+const status = require('./status')
+const setup = require('./setup')
+
+const allCommands = [
+  sell,
+  buy,
+  commodity,
+  system,
+  nearest,
+  carriers,
+  galnet,
+  status,
+  setup
+]
+
+const commandMap = new Map(allCommands.map(cmd => [cmd.data.name, cmd]))
+
+module.exports = {
+  allCommands,
+  commandMap
+}

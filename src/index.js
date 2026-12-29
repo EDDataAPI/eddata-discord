@@ -1,0 +1,172 @@
+const http = require('node:http')
+const { Client, GatewayIntentBits, REST, Routes, ActivityType } = require('discord.js')
+const { RateLimiterMemory } = require('rate-limiter-flexible')
+const Package = require('../package.json')
+const config = require('./config')
+const logger = require('./logger')
+const { closeDb } = require('./db')
+const { getCommodityList, searchSystems } = require('./api/eddata-client')
+const { allCommands, commandMap } = require('./commands')
+const { startGalnetFeedTask } = require('./tasks/galnet-feed')
+const { buildHudCard, ACCENT_ED_ERROR } = require('./ui/components-v2')
+
+const startTime = Date.now()
+const userRateLimiter = new RateLimiterMemory({ points: 10, duration: 30 })
+
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds]
+})
+
+let galnetTask = null
+let healthServer = null
+let shuttingDown = false
+
+async function registerSlashCommands () {
+  const rest = new REST({ version: '10' }).setToken(config.DISCORD_TOKEN)
+  const body = allCommands.map(cmd => cmd.data.toJSON())
+  logger.info({ count: body.length }, 'Registering global Discord slash commands...')
+  await rest.put(Routes.applicationCommands(config.DISCORD_CLIENT_ID), { body })
+  logger.info({ count: body.length }, 'Global Discord slash commands registered')
+}
+
+async function handleAutocomplete (interaction) {
+  const focused = interaction.options.getFocused(true)
+  const query = String(focused.value || '').trim().toLowerCase()
+
+  if (focused.name === 'commodity' || (interaction.commandName === 'commodity' && focused.name === 'name')) {
+    const list = await getCommodityList()
+    const matches = list
+      .filter(c => !query || c.slug.includes(query))
+      .slice(0, 25)
+      .map(c => ({ name: c.label, value: c.slug }))
+    await interaction.respond(matches)
+    return
+  }
+
+  if (focused.name === 'system' || (interaction.commandName === 'system' && focused.name === 'name')) {
+    const systems = await searchSystems(query)
+    const matches = systems
+      .slice(0, 25)
+      .map(s => ({ name: s.systemName, value: s.systemName }))
+    await interaction.respond(matches)
+    return
+  }
+
+  await interaction.respond([])
+}
+
+client.on('interactionCreate', async (interaction) => {
+  if (interaction.isAutocomplete()) {
+    try {
+      await handleAutocomplete(interaction)
+    } catch (err) {
+      logger.debug({ err: err.message }, 'Autocomplete error')
+    }
+    return
+  }
+
+  if (!interaction.isChatInputCommand()) return
+
+  const command = commandMap.get(interaction.commandName)
+  if (!command) return
+
+  try {
+    await userRateLimiter.consume(interaction.user.id)
+  } catch {
+    await interaction.reply(buildHudCard({
+      title: 'Rate Limit Reached',
+      sections: ['Please wait a few seconds before sending another EDData command.'],
+      accentColor: ACCENT_ED_ERROR,
+      ephemeral: true
+    })).catch(() => {})
+    return
+  }
+
+  const isEphemeral = interaction.commandName === 'setup'
+  try {
+    await interaction.deferReply({ flags: isEphemeral ? 1 << 6 : 0 })
+    await command.execute(interaction)
+  } catch (err) {
+    logger.error({ err, command: interaction.commandName, guildId: interaction.guildId }, 'Slash command execution failed')
+    const errorPayload = buildHudCard({
+      title: 'Command Execution Failed',
+      sections: ['An unexpected error occurred while querying EDData. Please try again in a moment.'],
+      accentColor: ACCENT_ED_ERROR,
+      ephemeral: true
+    })
+    if (interaction.deferred || interaction.replied) {
+      await interaction.editReply(errorPayload).catch(() => {})
+    } else {
+      await interaction.reply(errorPayload).catch(() => {})
+    }
+  }
+})
+
+client.once('clientReady', async () => {
+  const guilds = await client.guilds.fetch().catch(() => client.guilds.cache)
+  logger.info({
+    tag: client.user.tag,
+    guilds: guilds.size,
+    version: Package.version
+  }, 'EDData Discord Bot online')
+
+  client.user.setPresence({
+    activities: [{ name: 'EDDN Live • eddata.app', type: ActivityType.Watching }],
+    status: 'online'
+  })
+
+  galnetTask = startGalnetFeedTask(client)
+})
+
+// Internal healthcheck HTTP server for Docker / Uptime Kuma
+healthServer = http.createServer((req, res) => {
+  if (req.url === '/health') {
+    const ready = client.isReady()
+    res.writeHead(ready ? 200 : 503, {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store'
+    })
+    res.end(JSON.stringify({
+      status: ready ? 'healthy' : 'starting',
+      version: Package.version,
+      uptime: Math.floor((Date.now() - startTime) / 1000),
+      discord: {
+        ready,
+        tag: client.user?.tag || null,
+        pingMs: client.ws.ping
+      }
+    }))
+    return
+  }
+  res.writeHead(404)
+  res.end('Not Found')
+})
+
+healthServer.listen(config.EDDATA_DISCORD_HEALTH_PORT, () => {
+  logger.info({ port: config.EDDATA_DISCORD_HEALTH_PORT }, 'Healthcheck server listening')
+})
+
+async function shutdown (signal) {
+  if (shuttingDown) return
+  shuttingDown = true
+  logger.info({ signal }, 'Shutting down EDData Discord Bot...')
+  if (galnetTask) galnetTask.stop()
+  if (healthServer) healthServer.close()
+  try { await client.destroy() } catch {}
+  closeDb()
+  process.exit(0)
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'))
+process.on('SIGINT', () => shutdown('SIGINT'))
+process.on('unhandledRejection', (err) => logger.error({ err }, 'Unhandled rejection'))
+
+;(async () => {
+  try {
+    await registerSlashCommands()
+    await client.login(config.DISCORD_TOKEN)
+  } catch (err) {
+    logger.fatal({ err }, 'Failed to start EDData Discord Bot')
+    process.exit(1)
+  }
+})()

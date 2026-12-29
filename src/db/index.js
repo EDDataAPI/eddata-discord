@@ -1,0 +1,103 @@
+const fs = require('fs')
+const path = require('path')
+const SqliteDatabase = require('better-sqlite3')
+const config = require('../config')
+const logger = require('../logger')
+
+if (!fs.existsSync(config.EDDATA_DISCORD_DATA_DIR)) {
+  fs.mkdirSync(config.EDDATA_DISCORD_DATA_DIR, { recursive: true })
+}
+
+const dbPath = path.join(config.EDDATA_DISCORD_DATA_DIR, 'bot.db')
+const db = new SqliteDatabase(dbPath)
+db.pragma('journal_mode = WAL')
+db.pragma('synchronous = NORMAL')
+db.pragma('busy_timeout = 5000')
+db.pragma('cache_size = -8192')
+db.pragma('temp_store = FILE')
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS guilds (
+    guildId TEXT PRIMARY KEY,
+    homeSystem TEXT,
+    galnetChannelId TEXT,
+    updatedAt TEXT
+  );
+  CREATE TABLE IF NOT EXISTS published_galnet (
+    articleId TEXT PRIMARY KEY,
+    publishedAt TEXT
+  );
+`)
+
+logger.info({ dbPath }, 'Initialized bot SQLite database')
+
+const selectGuildStmt = db.prepare('SELECT * FROM guilds WHERE guildId = ?')
+const selectGalnetGuildsStmt = db.prepare('SELECT guildId, galnetChannelId FROM guilds WHERE galnetChannelId IS NOT NULL')
+const upsertGuildStmt = db.prepare(`
+  INSERT INTO guilds (guildId, homeSystem, galnetChannelId, updatedAt)
+  VALUES (@guildId, @homeSystem, @galnetChannelId, @updatedAt)
+  ON CONFLICT(guildId) DO UPDATE SET
+    homeSystem = COALESCE(@homeSystem, guilds.homeSystem),
+    galnetChannelId = COALESCE(@galnetChannelId, guilds.galnetChannelId),
+    updatedAt = @updatedAt
+`)
+const clearGuildFieldStmts = {
+  homeSystem: db.prepare('UPDATE guilds SET homeSystem = NULL, updatedAt = ? WHERE guildId = ?'),
+  galnetChannelId: db.prepare('UPDATE guilds SET galnetChannelId = NULL, updatedAt = ? WHERE guildId = ?')
+}
+const deleteGuildStmt = db.prepare('DELETE FROM guilds WHERE guildId = ?')
+const isGalnetPublishedStmt = db.prepare('SELECT 1 FROM published_galnet WHERE articleId = ?')
+const markGalnetPublishedStmt = db.prepare('INSERT OR IGNORE INTO published_galnet (articleId, publishedAt) VALUES (?, ?)')
+
+function getGuildConfig (guildId) {
+  if (!guildId) return null
+  return selectGuildStmt.get(guildId) || null
+}
+
+function setGuildConfig (guildId, { homeSystem = null, galnetChannelId = null }) {
+  upsertGuildStmt.run({
+    guildId,
+    homeSystem,
+    galnetChannelId,
+    updatedAt: new Date().toISOString()
+  })
+}
+
+function clearGuildField (guildId, field) {
+  if (clearGuildFieldStmts[field]) {
+    clearGuildFieldStmts[field].run(new Date().toISOString(), guildId)
+  }
+}
+
+function resetGuildConfig (guildId) {
+  deleteGuildStmt.run(guildId)
+}
+
+function getGalnetSubscribedGuilds () {
+  return selectGalnetGuildsStmt.all()
+}
+
+function isGalnetPublished (articleId) {
+  return Boolean(isGalnetPublishedStmt.get(articleId))
+}
+
+function markGalnetPublished (articleId) {
+  markGalnetPublishedStmt.run(articleId, new Date().toISOString())
+}
+
+function closeDb () {
+  try {
+    if (db.open) db.close()
+  } catch {}
+}
+
+module.exports = {
+  getGuildConfig,
+  setGuildConfig,
+  clearGuildField,
+  resetGuildConfig,
+  getGalnetSubscribedGuilds,
+  isGalnetPublished,
+  markGalnetPublished,
+  closeDb
+}
