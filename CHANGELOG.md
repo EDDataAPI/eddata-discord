@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (1.2.2)
+- Improved `/galnet` and automated GalNet feed cards to display full uncut articles (up to 3,400 chars), clean spaced paragraphs (`\n\n`), article headline in the card header, and Elite Dangerous lore dates (`17 DEC 3312`) with relative Discord timestamps.
+
 ### Fixed (1.2.1)
 - Corrected `/commodity` section headings to `(Highest Sell Price)` and `(Lowest Buy Price)` to accurately reflect price-sorted market results.
 
