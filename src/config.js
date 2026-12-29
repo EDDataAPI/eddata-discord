@@ -6,6 +6,8 @@ const envSchema = z.object({
   DISCORD_TOKEN: z.string().min(20, 'DISCORD_TOKEN is required'),
   DISCORD_CLIENT_ID: z.string().min(10, 'DISCORD_CLIENT_ID is required'),
   EDDATA_API_INTERNAL_URL: z.string().url().default('http://eddata-api:3001'),
+  EDDATA_AUTH_INTERNAL_URL: z.string().url().default('http://eddata-auth:3003'),
+  EDDATA_ADMIN_TOKEN: z.string().default(''),
   EDDATA_API_PUBLIC_URL: z.string().url().default('https://api.eddata.app'),
   EDDATA_WWW_URL: z.string().url().default('https://eddata.app'),
   EDDATA_STATUS_URL: z.string().url().default('https://status.eddata.app'),

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (1.4.0)
+- Added Frontier OAuth2 account linking via `eddata-auth`: `/profile link`, `/profile unlink`, `/profile carrier`, and live Frontier CAPI status (CMDR name, live location, docked station, active ship, credits) in `/profile view`.
+- Automatically resolved live Frontier CAPI `currentSystem` in `/nearest`, `/sell`, and `/buy` when no explicit `system` parameter is given.
+
 ### Added (1.3.0)
 - Added per-user Commander profile management (`/profile set`, `/profile view`, `/profile reset`) backed by `user_profiles` in `bot.db` (SQLite WAL).
 - Automatically applied personal Commander defaults (`homeSystem`, `defaultPad`, `includeCarriers`) in `/nearest`, `/sell`, and `/buy` (priority: explicit option > personal profile > server default).

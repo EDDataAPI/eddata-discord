@@ -1,6 +1,7 @@
 const { SlashCommandBuilder } = require('discord.js')
 const config = require('../config')
 const { apiGet } = require('../api/eddata-client')
+const { getFrontierProfile } = require('../api/auth-client')
 const { getGuildConfig, getUserProfile } = require('../db')
 const {
   buildHudCard,
@@ -68,9 +69,11 @@ function buildTradeCommand (mode) {
 
   async function execute (interaction) {
     const commodity = interaction.options.getString('commodity', true).trim().toLowerCase()
+    const explicitSystem = interaction.options.getString('system')?.trim()
     const userProfile = getUserProfile(interaction.user.id)
     const guildCfg = getGuildConfig(interaction.guildId)
-    const system = interaction.options.getString('system')?.trim() || userProfile?.homeSystem || guildCfg?.homeSystem || null
+    const frontier = explicitSystem ? null : await getFrontierProfile(interaction.user.id)
+    const system = explicitSystem || frontier?.currentSystem || userProfile?.homeSystem || guildCfg?.homeSystem || null
     const maxDistance = interaction.options.getInteger('max_distance') || 100
     const pad = interaction.options.getInteger('pad') || userProfile?.defaultPad || null
     const explicitCarriers = interaction.options.getBoolean('carriers')

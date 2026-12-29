@@ -1,5 +1,6 @@
 const { SlashCommandBuilder } = require('discord.js')
 const { apiGet } = require('../api/eddata-client')
+const { getFrontierProfile } = require('../api/auth-client')
 const { getGuildConfig, getUserProfile } = require('../db')
 const {
   buildHudCard,
@@ -52,9 +53,11 @@ const data = new SlashCommandBuilder()
 
 async function execute (interaction) {
   const service = interaction.options.getString('service', true)
+  const explicitSystem = interaction.options.getString('system')?.trim()
   const userProfile = getUserProfile(interaction.user.id)
   const guildCfg = getGuildConfig(interaction.guildId)
-  const system = interaction.options.getString('system')?.trim() || userProfile?.homeSystem || guildCfg?.homeSystem
+  const frontier = explicitSystem ? null : await getFrontierProfile(interaction.user.id)
+  const system = explicitSystem || frontier?.currentSystem || userProfile?.homeSystem || guildCfg?.homeSystem
   const pad = interaction.options.getInteger('pad') || userProfile?.defaultPad || 1
 
   if (!system) {
