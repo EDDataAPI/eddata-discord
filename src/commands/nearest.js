@@ -1,9 +1,11 @@
 const { SlashCommandBuilder } = require('discord.js')
+const config = require('../config')
 const { apiGet } = require('../api/eddata-client')
 const { getFrontierProfile } = require('../api/auth-client')
 const { getGuildConfig, getUserProfile } = require('../db')
 const {
   buildHudCard,
+  linkButton,
   defaultFooterButtons,
   formatPad,
   formatStationBadge,
@@ -95,12 +97,17 @@ async function execute (interaction) {
   )
 
   const label = SERVICES.find(s => s.value === service)?.name || service
+  const originSource = explicitSystem
+    ? ''
+    : (frontier?.currentSystem ? ' *(Live Frontier)*' : (userProfile?.homeSystem ? ' *(Profile)*' : ' *(Server)*'))
+  const systemUrl = `${config.EDDATA_WWW_URL}/system/${encodeURIComponent(system.replaceAll(' ', '_'))}`
+
   return interaction.editReply(buildHudCard({
     title: `🧭 Nearest ${label}`,
-    subtitle: `From ${system} • Pad ${formatPad(pad)}+ • Top ${list.length} stations`,
+    headerInfo: `📍 **Origin:** **${system}**${originSource} • **Pad:** \`${formatPad(pad)}+\` • **Top ${list.length}**`,
     sections: [lines.join('\n')],
     accentColor: ACCENT_ED_CYAN,
-    buttons: defaultFooterButtons()
+    buttons: defaultFooterButtons([linkButton(`System: ${system}`, systemUrl)])
   }))
 }
 

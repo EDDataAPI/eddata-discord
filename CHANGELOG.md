@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (1.5.1)
+- Made the current/origin star system prominent at full readable size (`headerInfo`) in `/nearest`, `/sell`, and `/buy` (with live Frontier / Profile / Server source indicator) and added a direct `System` link button in `/nearest`.
+
 ### Added (1.5.0)
 - Added live **Squadron** section (`name`, `[TAG]`, `rank`, `power`, `members`, `homeSystem`) to `/profile view` via Frontier CAPI.
 - Added optional `carrier` callsign setting in `/profile set` (`carrierCallsign` column in `user_profiles`) with automatic EDDN database fallback in `/profile carrier` when Frontier CAPI returns `204 No Content`.

@@ -134,12 +134,17 @@ function buildTradeCommand (mode) {
         `-# ${volume} • ${row.stationType || 'Station'}${pp}${age}`
     })
 
-    const scopeLabel = system ? `within ${maxDistance} Ly of ${system}` : 'Galaxy-wide'
+    const originSource = explicitSystem
+      ? ''
+      : (frontier?.currentSystem ? ' *(Live Frontier)*' : (userProfile?.homeSystem ? ' *(Profile)*' : (guildCfg?.homeSystem ? ' *(Server)*' : '')))
+    const headerInfo = system
+      ? `📍 **Origin:** **${system}**${originSource} • **Radius:** \`${maxDistance} Ly\` • **Top ${top.length} / ${results.length}**`
+      : `🌌 **Scope:** **Galaxy-wide** • **Top ${top.length} / ${results.length}**`
     const webUrl = `${config.EDDATA_WWW_URL}/commodity/${encodeURIComponent(commodity)}/${isSell ? 'importers' : 'exporters'}`
 
     return interaction.editReply(buildHudCard({
       title: `${isSell ? '💰 Best Sell' : '🛒 Best Buy'} — ${commodity.toUpperCase()}`,
-      subtitle: `${scopeLabel} • Top ${top.length} of ${results.length} matching markets`,
+      headerInfo,
       sections: [lines.join('\n')],
       footer: 'EDData.app • Live EDDN Trade Telemetry',
       accentColor: ACCENT_ED_ORANGE,

@@ -60,6 +60,7 @@ function actionRow (components) {
 function buildHudCard ({
   title,
   subtitle = null,
+  headerInfo = null,
   sections = [],
   footer = 'EDData.app • Live EDDN Telemetry',
   accentColor = ACCENT_ED_ORANGE,
@@ -71,6 +72,7 @@ function buildHudCard ({
 
   if (title) {
     const headerTexts = [`## ${title}`]
+    if (headerInfo) headerTexts.push(headerInfo)
     if (subtitle) headerTexts.push(`-# ${subtitle}`)
 
     if (thumbnailUrl) {
