@@ -8,6 +8,7 @@ const { closeDb } = require('./db')
 const { getCommodityList, searchSystems } = require('./api/eddata-client')
 const { allCommands, commandMap } = require('./commands')
 const { startGalnetFeedTask } = require('./tasks/galnet-feed')
+const { startStatusMonitorTask } = require('./tasks/status-monitor')
 const { buildHudCard, ACCENT_ED_ERROR } = require('./ui/components-v2')
 const metrics = require('./metrics')
 
@@ -19,6 +20,7 @@ const client = new Client({
 })
 
 let galnetTask = null
+let statusMonitorTask = null
 let healthServer = null
 let shuttingDown = false
 
@@ -120,6 +122,7 @@ client.once('clientReady', async () => {
   })
 
   galnetTask = startGalnetFeedTask(client)
+  statusMonitorTask = startStatusMonitorTask(client)
 })
 
 // Internal healthcheck & Prometheus metrics HTTP server
@@ -169,6 +172,7 @@ async function shutdown (signal) {
   shuttingDown = true
   logger.info({ signal }, 'Shutting down EDData Discord Bot...')
   if (galnetTask) galnetTask.stop()
+  if (statusMonitorTask) statusMonitorTask.stop()
   if (healthServer) healthServer.close()
   try { await client.destroy() } catch {}
   closeDb()

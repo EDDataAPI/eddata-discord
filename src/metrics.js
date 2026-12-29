@@ -31,10 +31,26 @@ const commandsTotal = new Counter({
   registers: [register]
 })
 
+const serviceUpGauge = new Gauge({
+  name: 'eddata_discord_service_up',
+  help: '1 if monitored EDData service is reachable, 0 if down',
+  labelNames: ['service'],
+  registers: [register]
+})
+
+const alertsSentTotal = new Counter({
+  name: 'eddata_discord_alerts_sent_total',
+  help: 'Total status alerts dispatched to Discord channels',
+  labelNames: ['service', 'state'],
+  registers: [register]
+})
+
 module.exports = {
   register,
   botReadyGauge,
   wsPingMsGauge,
   guildsGauge,
-  commandsTotal
+  commandsTotal,
+  serviceUpGauge,
+  alertsSentTotal
 }

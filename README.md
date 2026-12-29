@@ -29,7 +29,8 @@
 | `/carriers [search] [access]` | Search live Fleet Carriers & docking access |
 | `/galnet [count]` | Latest GalNet News articles |
 | `/status` | Live EDData platform health & database statistics |
-| `/setup` *(Manage Server)* | Configure server default home system & automatic GalNet News channel |
+| `/profile` | Manage personal Commander profile, Frontier OAuth2 link & Fleet Carrier |
+| `/setup` *(Manage Server)* | Configure server default home system, automatic GalNet News channel & live service UP/DOWN alert channel (`alert-channel`, `alert-test`) |
 
 ## Ecosystem
 

@@ -21,6 +21,7 @@ db.exec(`
     guildId TEXT PRIMARY KEY,
     homeSystem TEXT,
     galnetChannelId TEXT,
+    alertChannelId TEXT,
     updatedAt TEXT
   );
   CREATE TABLE IF NOT EXISTS published_galnet (
@@ -38,9 +39,14 @@ db.exec(`
   );
 `)
 
-// Non-destructive migration for existing bot.db instances
+// Non-destructive migrations for existing bot.db instances
 try {
   db.exec('ALTER TABLE user_profiles ADD COLUMN carrierCallsign TEXT')
+} catch {
+  // Column already exists
+}
+try {
+  db.exec('ALTER TABLE guilds ADD COLUMN alertChannelId TEXT')
 } catch {
   // Column already exists
 }
@@ -49,17 +55,20 @@ logger.info({ dbPath }, 'Initialized bot SQLite database')
 
 const selectGuildStmt = db.prepare('SELECT * FROM guilds WHERE guildId = ?')
 const selectGalnetGuildsStmt = db.prepare('SELECT guildId, galnetChannelId FROM guilds WHERE galnetChannelId IS NOT NULL')
+const selectAlertGuildsStmt = db.prepare('SELECT guildId, alertChannelId FROM guilds WHERE alertChannelId IS NOT NULL')
 const upsertGuildStmt = db.prepare(`
-  INSERT INTO guilds (guildId, homeSystem, galnetChannelId, updatedAt)
-  VALUES (@guildId, @homeSystem, @galnetChannelId, @updatedAt)
+  INSERT INTO guilds (guildId, homeSystem, galnetChannelId, alertChannelId, updatedAt)
+  VALUES (@guildId, @homeSystem, @galnetChannelId, @alertChannelId, @updatedAt)
   ON CONFLICT(guildId) DO UPDATE SET
     homeSystem = COALESCE(@homeSystem, guilds.homeSystem),
     galnetChannelId = COALESCE(@galnetChannelId, guilds.galnetChannelId),
+    alertChannelId = COALESCE(@alertChannelId, guilds.alertChannelId),
     updatedAt = @updatedAt
 `)
 const clearGuildFieldStmts = {
   homeSystem: db.prepare('UPDATE guilds SET homeSystem = NULL, updatedAt = ? WHERE guildId = ?'),
-  galnetChannelId: db.prepare('UPDATE guilds SET galnetChannelId = NULL, updatedAt = ? WHERE guildId = ?')
+  galnetChannelId: db.prepare('UPDATE guilds SET galnetChannelId = NULL, updatedAt = ? WHERE guildId = ?'),
+  alertChannelId: db.prepare('UPDATE guilds SET alertChannelId = NULL, updatedAt = ? WHERE guildId = ?')
 }
 const deleteGuildStmt = db.prepare('DELETE FROM guilds WHERE guildId = ?')
 const isGalnetPublishedStmt = db.prepare('SELECT 1 FROM published_galnet WHERE articleId = ?')
@@ -84,11 +93,12 @@ function getGuildConfig (guildId) {
   return selectGuildStmt.get(guildId) || null
 }
 
-function setGuildConfig (guildId, { homeSystem = null, galnetChannelId = null }) {
+function setGuildConfig (guildId, { homeSystem = null, galnetChannelId = null, alertChannelId = null }) {
   upsertGuildStmt.run({
     guildId,
     homeSystem,
     galnetChannelId,
+    alertChannelId,
     updatedAt: new Date().toISOString()
   })
 }
@@ -105,6 +115,10 @@ function resetGuildConfig (guildId) {
 
 function getGalnetSubscribedGuilds () {
   return selectGalnetGuildsStmt.all()
+}
+
+function getAlertSubscribedGuilds () {
+  return selectAlertGuildsStmt.all()
 }
 
 function isGalnetPublished (articleId) {
@@ -155,6 +169,7 @@ module.exports = {
   clearGuildField,
   resetGuildConfig,
   getGalnetSubscribedGuilds,
+  getAlertSubscribedGuilds,
   isGalnetPublished,
   markGalnetPublished,
   getUserProfile,

@@ -1,10 +1,12 @@
 const { SlashCommandBuilder, PermissionFlagsBits, ChannelType } = require('discord.js')
 const { getGuildConfig, setGuildConfig, clearGuildField, resetGuildConfig } = require('../db')
+const { runImmediateProbe, buildTestAlertCard } = require('../tasks/status-monitor')
 const {
   buildHudCard,
   defaultFooterButtons,
   ACCENT_ED_ORANGE,
-  ACCENT_ED_CYAN
+  ACCENT_ED_CYAN,
+  ACCENT_ED_ERROR
 } = require('../ui/components-v2')
 
 const data = new SlashCommandBuilder()
@@ -35,6 +37,20 @@ const data = new SlashCommandBuilder()
           .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
           .setRequired(false)
       )
+  )
+  .addSubcommand(sub =>
+    sub.setName('alert-channel')
+      .setDescription('Configure automatic EDData API & service UP/DOWN status alerts')
+      .addChannelOption(opt =>
+        opt.setName('channel')
+          .setDescription('Target status alert channel (leave empty to disable)')
+          .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+          .setRequired(false)
+      )
+  )
+  .addSubcommand(sub =>
+    sub.setName('alert-test')
+      .setDescription('Send a live test status alert card to the configured alert channel')
   )
   .addSubcommand(sub =>
     sub.setName('reset')
@@ -77,6 +93,58 @@ async function execute (interaction) {
     }))
   }
 
+  if (sub === 'alert-channel') {
+    const channel = interaction.options.getChannel('channel')
+    if (channel) {
+      setGuildConfig(guildId, { alertChannelId: channel.id })
+    } else {
+      clearGuildField(guildId, 'alertChannelId')
+    }
+    return interaction.editReply(buildHudCard({
+      title: '🚨 Service Alert Channel Updated',
+      sections: [
+        channel
+          ? `Automated **DOWN / UP** status alerts for EDData API, Web, Auth & EDDN Collector will post in <#${channel.id}>.\n\nUse \`/setup alert-test\` to send a live test alert card.`
+          : 'Automated service status alerts disabled for this server.'
+      ],
+      accentColor: ACCENT_ED_ORANGE,
+      buttons: defaultFooterButtons(),
+      ephemeral: true
+    }))
+  }
+
+  if (sub === 'alert-test') {
+    const cfg = getGuildConfig(guildId)
+    if (!cfg?.alertChannelId) {
+      return interaction.editReply(buildHudCard({
+        title: '🚨 No Alert Channel Configured',
+        sections: ['Please configure an alert channel first using `/setup alert-channel channel:#api-status`.'],
+        accentColor: ACCENT_ED_ERROR,
+        buttons: defaultFooterButtons(),
+        ephemeral: true
+      }))
+    }
+    const channel = await interaction.client.channels.fetch(cfg.alertChannelId).catch(() => null)
+    if (!channel || !channel.isTextBased()) {
+      return interaction.editReply(buildHudCard({
+        title: '🚨 Alert Channel Unreachable',
+        sections: [`Unable to access <#${cfg.alertChannelId}>. Please verify my channel permissions or re-configure with \`/setup alert-channel\`.`],
+        accentColor: ACCENT_ED_ERROR,
+        buttons: defaultFooterButtons(),
+        ephemeral: true
+      }))
+    }
+    const results = await runImmediateProbe()
+    await channel.send(buildTestAlertCard(results))
+    return interaction.editReply(buildHudCard({
+      title: '🚨 Test Alert Dispatched',
+      sections: [`Live service status test card sent to <#${cfg.alertChannelId}>.`],
+      accentColor: ACCENT_ED_CYAN,
+      buttons: defaultFooterButtons(),
+      ephemeral: true
+    }))
+  }
+
   if (sub === 'reset') {
     resetGuildConfig(guildId)
     return interaction.editReply(buildHudCard({
@@ -93,7 +161,8 @@ async function execute (interaction) {
     title: '⚙️ Current EDData Server Configuration',
     sections: [
       `**Default Home System:** ${cfg?.homeSystem ? `\`${cfg.homeSystem}\`` : '*Not set (galaxy-wide default)*'}\n` +
-      `**Auto-GalNet Channel:** ${cfg?.galnetChannelId ? `<#${cfg.galnetChannelId}>` : '*Disabled*'}`
+      `**Auto-GalNet Channel:** ${cfg?.galnetChannelId ? `<#${cfg.galnetChannelId}>` : '*Disabled*'}\n` +
+      `**Status Alert Channel:** ${cfg?.alertChannelId ? `<#${cfg.alertChannelId}>` : '*Disabled*'}`
     ],
     accentColor: ACCENT_ED_CYAN,
     buttons: defaultFooterButtons(),

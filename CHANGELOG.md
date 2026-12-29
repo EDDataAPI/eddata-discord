@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (1.9.0)
+- Added built-in **Service Status & Uptime Alert Monitor** (`src/tasks/status-monitor.js`) probing **EDData API**, **EDData Web**, **EDData Auth**, and **EDDN Collector** every 60 seconds with anti-flap protection (2 consecutive failures before `DOWN` alert) and automatic `UP` recovery cards showing exact downtime duration and response latency.
+- Added `/setup alert-channel [channel]` to configure (or disable) the status alert channel per server, `/setup alert-test` to dispatch a live test card, and `alertChannelId` storage in `bot.db`.
+- Added Prometheus metrics `eddata_discord_service_up{service}` and `eddata_discord_alerts_sent_total{service,state}`.
+
 ### Added (1.8.0)
 - Added Elite Dangerous HUD PNG charts for `/nearest` (`renderNearestChart` distance & supercruise arrival bars) and `/system` (`renderSystemChart` telemetry HUD cards) embedded via Components V2 `MediaGallery`.
 - Highlighted the #1 closest station in `/nearest` as its own `Section` (`type: 9`) with a direct `Open System` link button accessory.
