@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (1.14.0)
+- Added all 7 newly supported station services (`Vista Genomics`, `Pioneer Supplies`, `Bartender`, `Engineer`, `Apex Interstellar`, `Frontline Solutions`, `Contacts`) to `/nearest` (17 total choices).
+- Enhanced `/system` with live `powerplayUpdatedAt` relative timestamps, contested `powers` array display, and planetary mining ring/hotspot counts from `/v2/system/name/{name}/rings`.
+- Enhanced `/sell` & `/buy` to display `powerplayState` alongside `controllingPower` and `/status` to show Node.js runtime version and updated API capabilities.
+
 ### Changed (1.13.0) — Node.js 26 Modernization & Cleanup
 - Replaced `dotenv` with native Node.js 26 `process.loadEnvFile()` in `src/config.js`.
 - Optimized `Dockerfile` to install production dependencies directly (`npm ci --omit=dev`) and run `CMD ["node", "src/index.js"]` for lower RAM usage and direct `SIGTERM` graceful shutdown; bumped `engines.node` to `>=26.0.0`.

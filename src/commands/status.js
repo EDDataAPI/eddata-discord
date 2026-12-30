@@ -39,7 +39,7 @@ async function execute (interaction) {
   const servicesSection = section([
     '### ⚙️ Services & Runtime',
     [
-      `🤖 **Discord Bot:** \`v${Package.version}\` (\`${memMB} MB\` RAM • \`${guilds.size}\` Servers • \`${pingMs} ms\`)`,
+      `🤖 **Discord Bot:** \`v${Package.version}\` (\`${memMB} MB\` RAM • \`${guilds.size}\` Servers • \`${pingMs} ms\` • Node \`${process.version}\`)`,
       `🔌 **REST API:** \`v${version?.version || '?'}\``,
       `🗄️ **SQLite Databases:** ${dbOk ? '🟢 Connected (WAL)' : '🟠 Checking…'}`
     ].join('\n')
@@ -59,7 +59,7 @@ async function execute (interaction) {
 
   const devSection = section([
     '### 📖 Developer & OpenAPI 3.1',
-    'Open REST API v2 • Live EDDN Ingestion • `180 req/min`'
+    'Open REST API v2 • Live EDDN (Market, Mining, Shipyard, Outfitting, Powerplay) • `180 req/min`'
   ], linkButton('API Docs', `${config.EDDATA_WWW_URL}/api-docs`))
 
   const sections = []

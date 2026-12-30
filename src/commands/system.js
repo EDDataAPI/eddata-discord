@@ -10,6 +10,7 @@ const {
   formatPad,
   formatStationBadge,
   formatNumber,
+  formatRelativeTime,
   ACCENT_ED_ORANGE,
   ACCENT_ED_ERROR
 } = require('../ui/components-v2')
@@ -39,14 +40,27 @@ async function execute (interaction) {
     }))
   }
 
-  const stations = await apiGet(`/v2/system/address/${system.systemAddress}/stations`) || []
+  const [stationsData, ringsData] = await Promise.all([
+    apiGet(`/v2/system/address/${system.systemAddress}/stations`).catch(() => []),
+    apiGet(`/v2/system/name/${encodeURIComponent(system.systemName)}/rings`).catch(() => null)
+  ])
+  const stations = Array.isArray(stationsData) ? stationsData : []
   const permanentStations = stations.filter(s => s.stationType !== 'FleetCarrier')
   const carriers = stations.filter(s => s.stationType === 'FleetCarrier')
+  const rings = Array.isArray(ringsData?.rings) ? ringsData.rings : (Array.isArray(ringsData) ? ringsData : [])
+  const totalHotspots = rings.reduce((acc, r) => acc + (Array.isArray(r.hotspots) ? r.hotspots.reduce((s, h) => s + (h.count || 1), 0) : 0), 0)
 
   const coords = `${Number(system.systemX).toFixed(2)} / ${Number(system.systemY).toFixed(2)} / ${Number(system.systemZ).toFixed(2)}`
+  const ppUpdated = system.powerplayUpdatedAt ? formatRelativeTime(system.powerplayUpdatedAt) : ''
+  const powersList = Array.isArray(system.powers) && system.powers.length > 0 ? system.powers : []
   const powerplayLine = system.controllingPower
-    ? `⚡ **Powerplay:** **${system.controllingPower}**${system.powerplayState ? ` (\`${system.powerplayState}\`)` : ''}`
-    : '⚡ **Powerplay:** Unoccupied / Unknown'
+    ? `⚡ **Powerplay:** **${system.controllingPower}**${system.powerplayState ? ` (\`${system.powerplayState}\`)` : ''}${ppUpdated}`
+    : (powersList.length > 0
+        ? `⚡ **Powerplay:** Contested (${powersList.slice(0, 3).join(', ')})${ppUpdated}`
+        : `⚡ **Powerplay:** Unoccupied / Unknown${ppUpdated}`)
+  const ringsLine = rings.length > 0
+    ? `⛏️ **Mining Rings:** \`${formatNumber(rings.length)}\` ring(s)${totalHotspots > 0 ? ` • \`${formatNumber(totalHotspots)}\` hotspots` : ''}`
+    : null
 
   const webUrl = `${config.EDDATA_WWW_URL}/system/${encodeURIComponent(system.systemName.replaceAll(' ', '_'))}`
 
@@ -56,8 +70,9 @@ async function execute (interaction) {
       `🆔 **System Address:** \`${system.systemAddress}\``,
       `📐 **Coordinates (X/Y/Z):** \`${coords}\``,
       powerplayLine,
-      `🛰️ **Stations:** \`${formatNumber(permanentStations.length)}\` • 🚀 **Fleet Carriers:** \`${formatNumber(carriers.length)}\``
-    ].join('\n')
+      `🛰️ **Stations:** \`${formatNumber(permanentStations.length)}\` • 🚀 **Fleet Carriers:** \`${formatNumber(carriers.length)}\``,
+      ringsLine
+    ].filter(Boolean).join('\n')
   ], linkButton('System Map', webUrl))
 
   const sections = []

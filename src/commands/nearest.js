@@ -23,9 +23,16 @@ const SERVICES = [
   { name: 'Interstellar Factors', value: 'interstellar-factors' },
   { name: 'Black Market', value: 'black-market' },
   { name: 'Universal Cartographics', value: 'universal-cartographics' },
+  { name: 'Vista Genomics', value: 'vista-genomics' },
+  { name: 'Pioneer Supplies', value: 'pioneer-supplies' },
+  { name: 'Bartender', value: 'bartender' },
   { name: 'Shipyard', value: 'shipyard' },
   { name: 'Outfitting', value: 'outfitting' },
+  { name: 'Engineer', value: 'engineer' },
   { name: 'Search & Rescue', value: 'search-and-rescue' },
+  { name: 'Apex Interstellar', value: 'apex-interstellar' },
+  { name: 'Frontline Solutions', value: 'frontline-solutions' },
+  { name: 'Contacts', value: 'contacts' },
   { name: 'Refuel', value: 'refuel' },
   { name: 'Repair', value: 'repair' }
 ]

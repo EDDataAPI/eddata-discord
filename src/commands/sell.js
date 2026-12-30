@@ -130,7 +130,9 @@ function buildTradeCommand (mode) {
         : `Stock: **${formatNumber(row.stock)}**`
       const dist = row.distance !== undefined && row.distance !== null ? ` • ${row.distance} Ly` : ''
       const badge = formatStationBadge(row)
-      const pp = row.controllingPower ? ` • ⚡ ${row.controllingPower}` : ''
+      const pp = row.controllingPower
+        ? ` • ⚡ ${row.controllingPower}${row.powerplayState ? ` (${row.powerplayState})` : ''}`
+        : ''
       const age = formatRelativeTime(row.updatedAt)
       return `**${idx + 1}.** \`${price}\` — **${row.stationName}** (${row.systemName}${dist}) ${badge}\n` +
         `-# ${volume} • ${row.stationType || 'Station'}${pp}${age}`
