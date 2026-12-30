@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (1.16.0)
+- Redesigned Service Status Monitor test, `DOWN`, and `UP` alert cards (`src/tasks/status-monitor.js`) with generated dark Elite HUD telemetry PNG charts (`renderUptimeChart` & `renderAlertEventChart` in `src/ui/charts.js`), Components V2 `Section` + inline `LinkButton` accessories, live service version badges, and real-time EDDN stream status/timestamp indicators.
+
 ### Added (1.15.1)
 - Enhanced the built-in uptime monitor (`src/tasks/status-monitor.js`) to inspect the collector's `/health` payload and trigger DOWN/recovery alerts when the EDDN stream disconnects (`eddn.connected === false`) or stalls for more than 5 minutes without new messages.
 

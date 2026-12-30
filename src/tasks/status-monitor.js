@@ -1,13 +1,17 @@
+const { AttachmentBuilder } = require('discord.js')
 const config = require('../config')
 const logger = require('../logger')
 const metrics = require('../metrics')
 const { getAlertSubscribedGuilds } = require('../db')
+const { renderUptimeChart, renderAlertEventChart } = require('../ui/charts')
 const {
   buildHudCard,
+  section,
+  mediaGallery,
   linkButton,
   ACCENT_ED_GREEN,
   ACCENT_ED_ERROR,
-  ACCENT_ED_CYAN
+  ACCENT_ED_ORANGE
 } = require('../ui/components-v2')
 
 const FAILURE_THRESHOLD = 2
@@ -19,7 +23,7 @@ const MONITORS = [
     id: 'eddata-api',
     name: 'EDData API',
     probeUrl: `${config.EDDATA_API_INTERNAL_URL}/v2/version`,
-    publicUrl: `${config.EDDATA_API_PUBLIC_URL}/v2/version`
+    publicUrl: config.EDDATA_API_PUBLIC_URL
   },
   {
     id: 'eddata-www',
@@ -37,7 +41,7 @@ const MONITORS = [
     id: 'eddata-collector',
     name: 'EDDN Collector',
     probeUrl: `${config.EDDATA_COLLECTOR_INTERNAL_URL}/health`,
-    publicUrl: config.EDDATA_STATUS_URL,
+    publicUrl: 'https://collector.eddata.app',
     checkEddnStream: true
   }
 ]
@@ -58,65 +62,143 @@ function formatDuration (ms) {
 
 function alertButtons () {
   return [
+    linkButton('API HUD', config.EDDATA_API_PUBLIC_URL),
+    linkButton('Collector HUD', 'https://collector.eddata.app'),
     linkButton('Status Page', config.EDDATA_STATUS_URL),
-    linkButton('Live Metrics', config.EDDATA_METRICS_URL),
-    linkButton('EDData.app', config.EDDATA_WWW_URL)
+    linkButton('Live Metrics', config.EDDATA_METRICS_URL)
   ]
 }
 
 function buildDownAlertCard (monitor, reason, detectedAtMs) {
   const ts = Math.floor(detectedAtMs / 1000)
+  const files = []
+  const sections = []
+
+  try {
+    const png = renderAlertEventChart({ monitor, state: 'down', reason })
+    if (png) {
+      files.push(new AttachmentBuilder(png, { name: 'alert-hud.png' }))
+      sections.push(mediaGallery('alert-hud.png', `${monitor.name} outage telemetry`))
+    }
+  } catch (err) {
+    logger.warn({ err: err.message }, 'Failed to render DOWN alert chart')
+  }
+
+  sections.push(
+    section([
+      '### 🚨 Outage Telemetry',
+      `**Service:** ${monitor.name} (\`${monitor.id}\`) • **State:** 🔴 \`DOWN\``,
+      `**Reason:** \`${reason}\` • **Detected:** <t:${ts}:F> (<t:${ts}:R>)`
+    ], linkButton('Open Endpoint', monitor.publicUrl))
+  )
+
   return buildHudCard({
-    title: `🔴 Monitor is DOWN — ${monitor.name}`,
-    subtitle: 'EDData Live Uptime Monitor',
-    sections: [
-      `**Service:** ${monitor.name} (\`${monitor.id}\`)\n` +
-      `**Endpoint:** ${monitor.publicUrl}\n` +
-      '**Status:** 🔴 `DOWN`\n' +
-      `**Reason:** \`${reason}\`\n` +
-      `**Detected:** <t:${ts}:F> (<t:${ts}:R>)`
-    ],
-    footer: 'EDData.app • Automated Service Monitor',
+    title: `🔴 Service Outage — ${monitor.name}`,
+    headerInfo: `Confirmed after **${FAILURE_THRESHOLD} consecutive failed checks**`,
+    subtitle: 'EDData Automated Uptime & EDDN Stream Monitor',
+    sections,
+    footer: 'EDData.app • Automated Incident Monitor',
     accentColor: ACCENT_ED_ERROR,
-    buttons: alertButtons()
+    buttons: alertButtons(),
+    files
   })
 }
 
 function buildUpAlertCard (monitor, downtimeMs, latencyMs, recoveredAtMs) {
   const ts = Math.floor(recoveredAtMs / 1000)
+  const downtimeText = formatDuration(downtimeMs)
+  const files = []
+  const sections = []
+
+  try {
+    const png = renderAlertEventChart({ monitor, state: 'up', downtimeText, latencyMs })
+    if (png) {
+      files.push(new AttachmentBuilder(png, { name: 'alert-hud.png' }))
+      sections.push(mediaGallery('alert-hud.png', `${monitor.name} recovery telemetry`))
+    }
+  } catch (err) {
+    logger.warn({ err: err.message }, 'Failed to render UP alert chart')
+  }
+
+  sections.push(
+    section([
+      '### ✅ Service Restored',
+      `**Service:** ${monitor.name} (\`${monitor.id}\`) • **State:** 🟢 \`OPERATIONAL\``,
+      `**Downtime:** \`${downtimeText}\` • **Latency:** \`${latencyMs} ms\` • **Recovered:** <t:${ts}:R>`
+    ], linkButton('Open Endpoint', monitor.publicUrl))
+  )
+
   return buildHudCard({
-    title: `🟢 Monitor is UP — ${monitor.name}`,
-    subtitle: 'EDData Live Uptime Monitor',
-    sections: [
-      `**Service:** ${monitor.name} (\`${monitor.id}\`)\n` +
-      `**Endpoint:** ${monitor.publicUrl}\n` +
-      '**Status:** 🟢 `OPERATIONAL`\n' +
-      `**Downtime:** \`${formatDuration(downtimeMs)}\` • **Latency:** \`${latencyMs} ms\`\n` +
-      `**Recovered:** <t:${ts}:F> (<t:${ts}:R>)`
-    ],
-    footer: 'EDData.app • Automated Service Monitor',
+    title: `🟢 Service Recovered — ${monitor.name}`,
+    headerInfo: `Back online after **${downtimeText}** downtime`,
+    subtitle: 'EDData Automated Uptime & EDDN Stream Monitor',
+    sections,
+    footer: 'EDData.app • Automated Incident Monitor',
     accentColor: ACCENT_ED_GREEN,
-    buttons: alertButtons()
+    buttons: alertButtons(),
+    files
   })
 }
 
 function buildTestAlertCard (results) {
-  const allUp = results.every(r => r.ok)
-  const lines = results.map(r => {
+  const upCount = results.filter(r => r.ok).length
+  const totalCount = results.length
+  const allUp = upCount === totalCount
+  const nowUnix = Math.floor(Date.now() / 1000)
+  const files = []
+  const sections = []
+
+  try {
+    const png = renderUptimeChart({
+      results,
+      intervalSeconds: config.ALERT_POLL_INTERVAL_SECONDS,
+      failureThreshold: FAILURE_THRESHOLD
+    })
+    if (png) {
+      files.push(new AttachmentBuilder(png, { name: 'uptime-hud.png' }))
+      sections.push(mediaGallery('uptime-hud.png', 'EDData Live Service Telemetry'))
+    }
+  } catch (err) {
+    logger.warn({ err: err.message }, 'Failed to render uptime test chart')
+  }
+
+  const serviceLines = results.map(r => {
     const icon = r.ok ? '🟢' : '🔴'
-    const detail = r.ok ? `\`${r.latencyMs} ms\`` : `\`${r.reason}\``
-    return `${icon} **${r.monitor.name}** — ${detail}`
+    const versionBadge = r.meta?.version ? ` \`v${String(r.meta.version).replace(/^v/, '')}\`` : ''
+    let detail = r.ok ? `\`${r.latencyMs} ms\`` : `\`${r.reason}\``
+    if (r.monitor.checkEddnStream && r.ok && r.meta?.eddn?.lastMessageAt) {
+      const msgUnix = Math.floor(Date.parse(r.meta.eddn.lastMessageAt) / 1000)
+      if (Number.isFinite(msgUnix)) {
+        detail += ` • EDDN <t:${msgUnix}:R>`
+      }
+    }
+    return `${icon} **${r.monitor.name}**${versionBadge} — ${detail}`
   })
+
+  sections.push(
+    section([
+      '### 🛰️ Live Probe Results',
+      serviceLines.join('\n')
+    ], linkButton('Open Status', config.EDDATA_STATUS_URL))
+  )
+
+  sections.push(
+    section([
+      '### 🛡️ Alerting Policy & Coverage',
+      `Poll interval: \`${config.ALERT_POLL_INTERVAL_SECONDS}s\` • Anti-flap: \`${FAILURE_THRESHOLD} checks\` • EDDN stall guard: \`5m\``,
+      `Verified <t:${nowUnix}:R> — automatic **DOWN** & **UP (downtime + latency)** cards post here.`
+    ], linkButton('EDData.app', config.EDDATA_WWW_URL))
+  )
+
   return buildHudCard({
-    title: allUp ? '🟢 Status Monitor Test — All Systems Operational' : '🟠 Status Monitor Test — Issues Detected',
-    subtitle: `Checking every ${config.ALERT_POLL_INTERVAL_SECONDS}s • Anti-flap threshold: ${FAILURE_THRESHOLD} checks`,
-    sections: [
-      lines.join('\n'),
-      'Automatic **DOWN** and **UP (recovery + downtime duration)** alerts will be posted in this channel.'
-    ],
+    title: allUp ? '🟢 Status Monitor — All Systems Operational' : '🟠 Status Monitor — Issues Detected',
+    headerInfo: `**${upCount}/${totalCount} Services Online** • Live Uptime & EDDN Telemetry`,
+    subtitle: `Probe interval ${config.ALERT_POLL_INTERVAL_SECONDS}s • Anti-flap threshold ${FAILURE_THRESHOLD} checks`,
+    sections,
     footer: 'EDData.app • Automated Service Monitor',
-    accentColor: allUp ? ACCENT_ED_GREEN : ACCENT_ED_CYAN,
-    buttons: alertButtons()
+    accentColor: allUp ? ACCENT_ED_GREEN : (upCount === 0 ? ACCENT_ED_ERROR : ACCENT_ED_ORANGE),
+    buttons: alertButtons(),
+    files
   })
 }
 
@@ -126,25 +208,32 @@ async function probeMonitor (monitor) {
     const res = await fetch(monitor.probeUrl, {
       method: 'GET',
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
-      headers: { 'User-Agent': 'EDData-Discord-Monitor/1.9' }
+      headers: { 'User-Agent': 'EDData-Discord-Monitor/1.16' }
     })
     const latencyMs = Date.now() - started
+    const body = await res.json().catch(() => null)
+    const meta = {
+      version: body?.version || body?.apiVersion || null,
+      eddn: body?.eddn || null
+    }
+
     if (!res.ok) {
       return {
         monitor,
         ok: false,
         latencyMs,
-        reason: `HTTP ${res.status} ${res.statusText || 'Error'}`.trim()
+        reason: `HTTP ${res.status} ${res.statusText || 'Error'}`.trim(),
+        meta
       }
     }
     if (monitor.checkEddnStream) {
-      const body = await res.json().catch(() => null)
       if (body?.eddn?.connected === false) {
         return {
           monitor,
           ok: false,
           latencyMs,
-          reason: 'EDDN Stream Disconnected (eddn.connected=false)'
+          reason: 'EDDN Stream Disconnected (eddn.connected=false)',
+          meta
         }
       }
       if (body?.eddn?.lastMessageAt) {
@@ -154,19 +243,20 @@ async function probeMonitor (monitor) {
             monitor,
             ok: false,
             latencyMs,
-            reason: `EDDN Stream Stalled (no message for ${formatDuration(ageMs)})`
+            reason: `EDDN Stream Stalled (no message for ${formatDuration(ageMs)})`,
+            meta
           }
         }
       }
     }
-    return { monitor, ok: true, latencyMs, reason: null }
+    return { monitor, ok: true, latencyMs, reason: null, meta }
   } catch (err) {
     const latencyMs = Date.now() - started
     const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError'
     const reason = isTimeout
       ? `Connection Timeout (>${Math.round(PROBE_TIMEOUT_MS / 1000)}s)`
       : (err?.cause?.code || err?.message || 'Connection Failed')
-    return { monitor, ok: false, latencyMs, reason }
+    return { monitor, ok: false, latencyMs, reason, meta: {} }
   }
 }
 

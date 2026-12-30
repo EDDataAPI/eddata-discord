@@ -329,10 +329,138 @@ function renderSystemChart ({ system, permanentCount, carrierCount }) {
   return svgToPng(svg)
 }
 
+/**
+ * Live Service Uptime & Latency Telemetry HUD chart for /setup alert-test
+ */
+function renderUptimeChart ({ results = [], intervalSeconds = 60, failureThreshold = 2 }) {
+  const width = 820
+  const rowH = 44
+  const topY = 86
+  const stripY = topY + results.length * rowH + 14
+  const height = stripY + 72
+
+  const upCount = results.filter(r => r.ok).length
+  const totalCount = results.length
+  const allUp = upCount === totalCount
+  const okLatencies = results.filter(r => r.ok).map(r => Number(r.latencyMs || 0))
+  const avgLatency = okLatencies.length > 0
+    ? Math.round(okLatencies.reduce((a, b) => a + b, 0) / okLatencies.length)
+    : 0
+  const maxLatency = Math.max(...results.map(r => Number(r.latencyMs || 0)), 25)
+
+  const barX = 335
+  const maxBarW = width - barX - 130
+
+  let grid = ''
+  for (let g = 0; g <= 4; g++) {
+    const gx = barX + (maxBarW * g) / 4
+    grid += `<line x1="${gx}" y1="${topY - 8}" x2="${gx}" y2="${topY + results.length * rowH - 8}" stroke="#1E293B" stroke-dasharray="3,3" stroke-width="1"/>`
+  }
+
+  let rowsSvg = ''
+  results.forEach((r, idx) => {
+    const y = topY + idx * rowH
+    const badgeColor = r.ok ? '#22C55E' : '#EF4444'
+    const badgeText = r.ok ? 'ONLINE' : 'DOWN'
+    const latency = Number(r.latencyMs || 0)
+    const barW = r.ok
+      ? Math.max(16, Math.min(maxBarW, Math.round((latency / maxLatency) * maxBarW)))
+      : maxBarW
+    const barFill = !r.ok
+      ? '#EF4444'
+      : (latency < 50 ? 'url(#barGreen)' : (latency < 200 ? 'url(#barCyan)' : 'url(#barOrange)'))
+    const versionTag = r.meta?.version ? `v${String(r.meta.version).replace(/^v/, '')}` : ''
+    const rightText = r.ok ? `${latency} ms` : truncate(r.reason || 'ERROR', 14)
+
+    rowsSvg += `
+      <rect x="24" y="${y + 6}" width="64" height="22" rx="4" fill="${badgeColor}" fill-opacity="0.18" stroke="${badgeColor}" stroke-opacity="0.65"/>
+      <text x="56" y="${y + 21}" text-anchor="middle" fill="${badgeColor}" font-family="Jura" font-size="11" font-weight="700" letter-spacing="0.8">${badgeText}</text>
+      <text x="100" y="${y + 21}" fill="#F8FAFC" font-family="Jura" font-size="14" font-weight="700">${escapeXml(r.monitor.name)}</text>
+      ${versionTag ? `<text x="248" y="${y + 21}" fill="#64748B" font-family="Jura" font-size="12">${escapeXml(versionTag)}</text>` : ''}
+      <rect x="${barX}" y="${y + 8}" width="${maxBarW}" height="18" rx="4" fill="#1E293B" fill-opacity="0.55"/>
+      <rect x="${barX}" y="${y + 8}" width="${barW}" height="18" rx="4" fill="${barFill}" ${!r.ok ? 'fill-opacity="0.7"' : ''}/>
+      <text x="${width - 24}" y="${y + 22}" text-anchor="end" fill="${r.ok ? '#F8FAFC' : '#FCA5A5'}" font-family="Jura" font-size="14" font-weight="700">${escapeXml(rightText)}</text>
+    `
+  })
+
+  const collectorRes = results.find(r => r.monitor.id === 'eddata-collector')
+  const eddn = collectorRes?.meta?.eddn
+  const eddnOk = eddn ? eddn.connected !== false : Boolean(collectorRes?.ok)
+  let eddnDetail = 'EDDN ZMQ Relay • Live Ingestion Active'
+  if (eddn?.lastMessageAt) {
+    const ageSec = Math.max(0, Math.round((Date.now() - Date.parse(eddn.lastMessageAt)) / 1000))
+    eddnDetail = `Last EDDN message: ${ageSec}s ago  •  Reconnects: ${Number(eddn.reconnects || 0)}`
+  } else if (!eddnOk) {
+    eddnDetail = 'EDDN stream unreachable or stalled (>5m)'
+  }
+
+  const stripColor = allUp ? '#22C55E' : '#EF4444'
+  const stripSvg = `
+    <rect x="24" y="${stripY}" width="${width - 48}" height="52" rx="8" fill="#0F172A" stroke="${stripColor}" stroke-opacity="0.45" stroke-width="1.2"/>
+    <circle cx="46" cy="${stripY + 26}" r="6" fill="${eddnOk ? '#22C55E' : '#EF4444'}"/>
+    <text x="62" y="${stripY + 22}" fill="#F8FAFC" font-family="Jura" font-size="13" font-weight="700">EDDN LIVE STREAM: ${eddnOk ? 'CONNECTED' : 'DEGRADED'}</text>
+    <text x="62" y="${stripY + 39}" fill="#94A3B8" font-family="Jura" font-size="11">${escapeXml(eddnDetail)}</text>
+    <text x="${width - 38}" y="${stripY + 22}" text-anchor="end" fill="#22D3EE" font-family="Jura" font-size="13" font-weight="700">AVG LATENCY: ${avgLatency} ms</text>
+    <text x="${width - 38}" y="${stripY + 39}" text-anchor="end" fill="#94A3B8" font-family="Jura" font-size="11">POLL: ${intervalSeconds}s  •  ANTI-FLAP: ${failureThreshold} CHECKS</text>
+  `
+
+  const svg = chartFrame(
+    width,
+    height,
+    allUp ? 'EDDATA SERVICE MONITOR — ALL SYSTEMS ONLINE' : 'EDDATA SERVICE MONITOR — INCIDENT DETECTED',
+    `${upCount}/${totalCount} SERVICES HEALTHY  •  AUTOMATED UP/DOWN & EDDN STREAM TELEMETRY`,
+    grid + rowsSvg + stripSvg
+  )
+  return svgToPng(svg)
+}
+
+/**
+ * Incident / Recovery HUD Banner for automated DOWN and UP alerts
+ */
+function renderAlertEventChart ({ monitor, state, reason = null, downtimeText = null, latencyMs = null }) {
+  const width = 820
+  const height = 168
+  const isUp = state === 'up'
+  const accent = isUp ? '#22C55E' : '#EF4444'
+  const statusLabel = isUp ? 'OPERATIONAL' : 'OUTAGE ACTIVE'
+  const metricLabel = isUp ? 'TOTAL DOWNTIME' : 'FAILURE REASON'
+  const metricValue = isUp ? (downtimeText || '<1m') : truncate(reason || 'Health probe failed', 26)
+  const rightLabel = isUp ? 'RECOVERY LATENCY' : 'DETECTION MODE'
+  const rightValue = isUp ? `${Number(latencyMs || 0)} ms` : '2-CHECK ANTI-FLAP'
+
+  const innerSvg = `
+    <rect x="24" y="84" width="210" height="62" rx="8" fill="#0F172A" stroke="${accent}" stroke-opacity="0.55" stroke-width="1.2"/>
+    <rect x="24" y="84" width="210" height="3" rx="1.5" fill="${accent}"/>
+    <text x="38" y="106" fill="#94A3B8" font-family="Jura" font-size="11" font-weight="700" letter-spacing="0.8">CURRENT STATE</text>
+    <text x="38" y="134" fill="${accent}" font-family="Jura" font-size="20" font-weight="700">${statusLabel}</text>
+
+    <rect x="246" y="84" width="320" height="62" rx="8" fill="#0F172A" stroke="#1E293B" stroke-width="1.2"/>
+    <rect x="246" y="84" width="320" height="3" rx="1.5" fill="#FF9A1F"/>
+    <text x="260" y="106" fill="#94A3B8" font-family="Jura" font-size="11" font-weight="700" letter-spacing="0.8">${metricLabel}</text>
+    <text x="260" y="134" fill="#F8FAFC" font-family="Jura" font-size="18" font-weight="700">${escapeXml(metricValue)}</text>
+
+    <rect x="578" y="84" width="218" height="62" rx="8" fill="#0F172A" stroke="#1E293B" stroke-width="1.2"/>
+    <rect x="578" y="84" width="218" height="3" rx="1.5" fill="#22D3EE"/>
+    <text x="592" y="106" fill="#94A3B8" font-family="Jura" font-size="11" font-weight="700" letter-spacing="0.8">${rightLabel}</text>
+    <text x="592" y="134" fill="#22D3EE" font-family="Jura" font-size="18" font-weight="700">${escapeXml(rightValue)}</text>
+  `
+
+  const svg = chartFrame(
+    width,
+    height,
+    isUp ? `SERVICE RECOVERED — ${String(monitor.name).toUpperCase()}` : `SERVICE DOWN — ${String(monitor.name).toUpperCase()}`,
+    `ENDPOINT: ${monitor.publicUrl}  •  AUTOMATED UPTIME TELEMETRY`,
+    innerSvg
+  )
+  return svgToPng(svg)
+}
+
 module.exports = {
   renderCommodityChart,
   renderTradeRankChart,
   renderStatusChart,
   renderNearestChart,
-  renderSystemChart
+  renderSystemChart,
+  renderUptimeChart,
+  renderAlertEventChart
 }
