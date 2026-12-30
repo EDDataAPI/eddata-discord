@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (1.15.0)
+- Added **`/colonisation`** slash command to find nearest high-stock non-carrier stations supplying Trailblazers construction materials (`Steel`, `Titanium`, `Aluminium`, `CMM Composite`, `Liquid Oxygen`, etc.).
+- Added **`/materials`** slash command to find the nearest Material Trader filtered by category (`Raw`, `Manufactured`, `Encoded`) and matching station economy.
+- Added offline Galactic Codex Region lookup (`src/utils/codex-regions.js`) displayed on `/system` responses (16 global slash commands total).
+
 ### Added (1.14.0)
 - Added all 7 newly supported station services (`Vista Genomics`, `Pioneer Supplies`, `Bartender`, `Engineer`, `Apex Interstellar`, `Frontline Solutions`, `Contacts`) to `/nearest` (17 total choices).
 - Enhanced `/system` with live `powerplayUpdatedAt` relative timestamps, contested `powers` array display, and planetary mining ring/hotspot counts from `/v2/system/name/{name}/rings`.

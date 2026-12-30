@@ -12,6 +12,8 @@ const mining = require('./mining')
 const ship = require('./ship')
 const mod = require('./module')
 const loop = require('./loop')
+const colonisation = require('./colonisation')
+const materials = require('./materials')
 
 const allCommands = [
   sell,
@@ -27,7 +29,9 @@ const allCommands = [
   mining,
   ship,
   mod,
-  loop
+  loop,
+  colonisation,
+  materials
 ]
 
 const commandMap = new Map(allCommands.map(cmd => [cmd.data.name, cmd]))

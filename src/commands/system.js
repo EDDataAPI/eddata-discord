@@ -15,6 +15,7 @@ const {
   ACCENT_ED_ERROR
 } = require('../ui/components-v2')
 const { renderSystemChart } = require('../ui/charts')
+const { findGalacticRegion } = require('../utils/codex-regions')
 
 const data = new SlashCommandBuilder()
   .setName('system')
@@ -51,6 +52,7 @@ async function execute (interaction) {
   const totalHotspots = rings.reduce((acc, r) => acc + (Array.isArray(r.hotspots) ? r.hotspots.reduce((s, h) => s + (h.count || 1), 0) : 0), 0)
 
   const coords = `${Number(system.systemX).toFixed(2)} / ${Number(system.systemY).toFixed(2)} / ${Number(system.systemZ).toFixed(2)}`
+  const region = findGalacticRegion(system.systemX, system.systemY, system.systemZ)
   const ppUpdated = system.powerplayUpdatedAt ? formatRelativeTime(system.powerplayUpdatedAt) : ''
   const powersList = Array.isArray(system.powers) && system.powers.length > 0 ? system.powers : []
   const powerplayLine = system.controllingPower
@@ -68,7 +70,7 @@ async function execute (interaction) {
     '### 🧭 Navigation & Territory',
     [
       `🆔 **System Address:** \`${system.systemAddress}\``,
-      `📐 **Coordinates (X/Y/Z):** \`${coords}\``,
+      `📐 **Coordinates (X/Y/Z):** \`${coords}\`${region ? ` • 🌍 **${region}**` : ''}`,
       powerplayLine,
       `🛰️ **Stations:** \`${formatNumber(permanentStations.length)}\` • 🚀 **Fleet Carriers:** \`${formatNumber(carriers.length)}\``,
       ringsLine
