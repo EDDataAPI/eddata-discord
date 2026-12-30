@@ -5,7 +5,8 @@ const Package = require('../package.json')
 const config = require('./config')
 const logger = require('./logger')
 const { closeDb } = require('./db')
-const { getCommodityList, searchSystems } = require('./api/eddata-client')
+const { getCommodityList, searchSystems, apiGet } = require('./api/eddata-client')
+const { formatShipName, formatModuleName } = require('./ui/shipyard-names')
 const { allCommands, commandMap } = require('./commands')
 const { startGalnetFeedTask } = require('./tasks/galnet-feed')
 const { startStatusMonitorTask } = require('./tasks/status-monitor')
@@ -51,6 +52,26 @@ async function handleAutocomplete (interaction) {
     const matches = systems
       .slice(0, 25)
       .map(s => ({ name: s.systemName, value: s.systemName }))
+    await interaction.respond(matches)
+    return
+  }
+
+  if (focused.name === 'ship') {
+    const ships = await apiGet('/v2/shipyard/ships').catch(() => [])
+    const matches = (Array.isArray(ships) ? ships : [])
+      .map(s => ({ slug: s.shipName, label: formatShipName(s.shipName) }))
+      .filter(s => !query || s.slug.includes(query) || s.label.toLowerCase().includes(query))
+      .slice(0, 25)
+      .map(s => ({ name: s.label.slice(0, 100), value: s.slug }))
+    await interaction.respond(matches)
+    return
+  }
+
+  if (focused.name === 'module') {
+    const mods = await apiGet('/v2/outfitting/modules', { search: query, limit: 25 }).catch(() => [])
+    const matches = (Array.isArray(mods) ? mods : [])
+      .slice(0, 25)
+      .map(m => ({ name: formatModuleName(m.moduleName).slice(0, 100), value: m.moduleName }))
     await interaction.respond(matches)
     return
   }

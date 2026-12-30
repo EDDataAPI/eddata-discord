@@ -14,14 +14,16 @@ const {
   ACCENT_ED_ORANGE,
   ACCENT_ED_ERROR
 } = require('../ui/components-v2')
+const { formatModuleName } = require('../ui/shipyard-names')
 
 const data = new SlashCommandBuilder()
   .setName('module')
   .setDescription('Find the nearest station selling an outfitting module')
   .addStringOption(opt =>
     opt.setName('module')
-      .setDescription('Module identifier (e.g. int_hyperdrive_overcharge_size5_class5)')
+      .setDescription('Module to search for (e.g. hyperdrive, shield, fuelscoop)')
       .setRequired(true)
+      .setAutocomplete(true)
   )
   .addStringOption(opt =>
     opt.setName('system')
@@ -39,6 +41,7 @@ const data = new SlashCommandBuilder()
 
 async function execute (interaction) {
   const mod = interaction.options.getString('module', true).trim().toLowerCase()
+  const modLabel = formatModuleName(mod)
   const explicitSystem = interaction.options.getString('system')?.trim()
   const maxDistance = interaction.options.getInteger('max_distance') || 150
 
@@ -58,7 +61,7 @@ async function execute (interaction) {
 
   if (list.length === 0) {
     return interaction.editReply(buildHudCard({
-      title: `🔧 Module Not Found — ${mod}`,
+      title: `🔧 Module Not Found — ${modLabel}`,
       headerInfo: system ? `📍 **Origin: ${system}** • Radius: \`${maxDistance} Ly\`` : '🌌 **Galaxy-Wide Search**',
       sections: ['No stations currently report this module in stock via EDDN. Try a wider `max_distance` or search `/v2/outfitting/modules?search=...`.'],
       accentColor: ACCENT_ED_ERROR,
@@ -88,7 +91,7 @@ async function execute (interaction) {
   }
 
   return interaction.editReply(buildHudCard({
-    title: `🔧 Outfitting — ${mod}`,
+    title: `🔧 Outfitting — ${modLabel}`,
     headerInfo: system ? `📍 **Origin: ${system}** • Radius: \`${maxDistance} Ly\`` : '🌌 **Galaxy-Wide Recent Sightings**',
     sections,
     accentColor: system ? ACCENT_ED_CYAN : ACCENT_ED_ORANGE,

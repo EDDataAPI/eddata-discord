@@ -14,14 +14,16 @@ const {
   ACCENT_ED_ORANGE,
   ACCENT_ED_ERROR
 } = require('../ui/components-v2')
+const { formatShipName } = require('../ui/shipyard-names')
 
 const data = new SlashCommandBuilder()
   .setName('ship')
   .setDescription('Find the nearest station selling a specific ship')
   .addStringOption(opt =>
     opt.setName('ship')
-      .setDescription('Ship identifier (e.g. python_nx, mandalay, anaconda, krait_mkii, type_8)')
+      .setDescription('Ship to search for (e.g. Python Mk II, Mandalay, Anaconda)')
       .setRequired(true)
+      .setAutocomplete(true)
   )
   .addStringOption(opt =>
     opt.setName('system')
@@ -39,6 +41,7 @@ const data = new SlashCommandBuilder()
 
 async function execute (interaction) {
   const ship = interaction.options.getString('ship', true).trim().toLowerCase()
+  const shipLabel = formatShipName(ship)
   const explicitSystem = interaction.options.getString('system')?.trim()
   const maxDistance = interaction.options.getInteger('max_distance') || 150
 
@@ -58,7 +61,7 @@ async function execute (interaction) {
 
   if (list.length === 0) {
     return interaction.editReply(buildHudCard({
-      title: `🚀 Ship Not Found — ${ship}`,
+      title: `🚀 Ship Not Found — ${shipLabel}`,
       headerInfo: system ? `📍 **Origin: ${system}** • Radius: \`${maxDistance} Ly\`` : '🌌 **Galaxy-Wide Search**',
       sections: ['No stations currently report this ship in stock via EDDN. Try a wider `max_distance` or check `/v2/shipyard/ships` for exact ship identifiers.'],
       accentColor: ACCENT_ED_ERROR,
@@ -88,7 +91,7 @@ async function execute (interaction) {
   }
 
   return interaction.editReply(buildHudCard({
-    title: `🚀 Shipyard — ${ship}`,
+    title: `🚀 Shipyard — ${shipLabel}`,
     headerInfo: system ? `📍 **Origin: ${system}** • Radius: \`${maxDistance} Ly\`` : '🌌 **Galaxy-Wide Recent Sightings**',
     sections,
     accentColor: system ? ACCENT_ED_CYAN : ACCENT_ED_ORANGE,
