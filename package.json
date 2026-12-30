@@ -1,6 +1,6 @@
 {
   "name": "eddata-discord",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "description": "Official Elite Dangerous Discord bot for EDData.app — live trade, systems, stations, Fleet Carriers & GalNet News",
   "main": "src/index.js",
   "scripts": {
@@ -24,7 +24,6 @@
     "@resvg/resvg-js": "^2.6.2",
     "better-sqlite3": "^13.2.0",
     "discord.js": "^14.19.3",
-    "dotenv": "^17.4.2",
     "node-cron": "^4.7.0",
     "pino": "^10.4.0",
     "rate-limiter-flexible": "^11.10.0",
@@ -34,6 +33,6 @@
     "standard": "^17.1.2"
   },
   "engines": {
-    "node": ">=24.0.0"
+    "node": ">=26.0.0"
   }
 }

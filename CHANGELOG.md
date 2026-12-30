@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (1.13.0) — Node.js 26 Modernization & Cleanup
+- Replaced `dotenv` with native Node.js 26 `process.loadEnvFile()` in `src/config.js`.
+- Optimized `Dockerfile` to install production dependencies directly (`npm ci --omit=dev`) and run `CMD ["node", "src/index.js"]` for lower RAM usage and direct `SIGTERM` graceful shutdown; bumped `engines.node` to `>=26.0.0`.
+
 ### Added (1.12.0)
 - Added live Discord autocomplete and human-readable Elite Dangerous display names (`src/ui/shipyard-names.js`) for `/ship` and `/module` commands.
 

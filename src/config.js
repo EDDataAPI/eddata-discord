@@ -1,6 +1,10 @@
-require('dotenv').config()
+const fs = require('fs')
 const path = require('path')
 const { z } = require('zod')
+
+if (fs.existsSync(path.join(process.cwd(), '.env'))) {
+  process.loadEnvFile(path.join(process.cwd(), '.env'))
+}
 
 const envSchema = z.object({
   DISCORD_TOKEN: z.string().min(20, 'DISCORD_TOKEN is required'),
