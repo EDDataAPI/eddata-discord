@@ -12,6 +12,7 @@ const {
 
 const FAILURE_THRESHOLD = 2
 const PROBE_TIMEOUT_MS = 8000
+const EDDN_STALE_MS = 5 * 60 * 1000
 
 const MONITORS = [
   {
@@ -36,7 +37,8 @@ const MONITORS = [
     id: 'eddata-collector',
     name: 'EDDN Collector',
     probeUrl: `${config.EDDATA_COLLECTOR_INTERNAL_URL}/health`,
-    publicUrl: config.EDDATA_STATUS_URL
+    publicUrl: config.EDDATA_STATUS_URL,
+    checkEddnStream: true
   }
 ]
 
@@ -133,6 +135,28 @@ async function probeMonitor (monitor) {
         ok: false,
         latencyMs,
         reason: `HTTP ${res.status} ${res.statusText || 'Error'}`.trim()
+      }
+    }
+    if (monitor.checkEddnStream) {
+      const body = await res.json().catch(() => null)
+      if (body?.eddn?.connected === false) {
+        return {
+          monitor,
+          ok: false,
+          latencyMs,
+          reason: 'EDDN Stream Disconnected (eddn.connected=false)'
+        }
+      }
+      if (body?.eddn?.lastMessageAt) {
+        const ageMs = Date.now() - Date.parse(body.eddn.lastMessageAt)
+        if (Number.isFinite(ageMs) && ageMs > EDDN_STALE_MS) {
+          return {
+            monitor,
+            ok: false,
+            latencyMs,
+            reason: `EDDN Stream Stalled (no message for ${formatDuration(ageMs)})`
+          }
+        }
       }
     }
     return { monitor, ok: true, latencyMs, reason: null }

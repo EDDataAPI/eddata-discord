@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added (1.15.1)
+- Enhanced the built-in uptime monitor (`src/tasks/status-monitor.js`) to inspect the collector's `/health` payload and trigger DOWN/recovery alerts when the EDDN stream disconnects (`eddn.connected === false`) or stalls for more than 5 minutes without new messages.
+
 ### Added (1.15.0)
 - Added **`/colonisation`** slash command to find nearest high-stock non-carrier stations supplying Trailblazers construction materials (`Steel`, `Titanium`, `Aluminium`, `CMM Composite`, `Liquid Oxygen`, etc.).
 - Added **`/materials`** slash command to find the nearest Material Trader filtered by category (`Raw`, `Manufactured`, `Encoded`) and matching station economy.
