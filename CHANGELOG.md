@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security (1.16.1)
+- Added `SECURITY.md` and `.github/dependabot.yml` (npm, docker, github-actions).
+- Hardened production `Dockerfile` (`apt-get upgrade -y` and stripped unused global `npm`/`corepack`/`yarn` binaries from the runtime stage to eliminate bundled `node-tar`/`glob`/`minimatch` Trivy CVEs).
+- Configured `ignore-unfixed: true` on Trivy image scans in `.github/workflows/docker-publish.yml`.
+
 ### Changed (1.16.0)
 - Redesigned Service Status Monitor test, `DOWN`, and `UP` alert cards (`src/tasks/status-monitor.js`) with generated dark Elite HUD telemetry PNG charts (`renderUptimeChart` & `renderAlertEventChart` in `src/ui/charts.js`), Components V2 `Section` + inline `LinkButton` accessories, live service version badges, and real-time EDDN stream status/timestamp indicators.
 - Suppressed noisy `npm notice` update banners during Docker builds via `ENV npm_config_update_notifier=false`.
