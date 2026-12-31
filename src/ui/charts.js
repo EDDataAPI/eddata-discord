@@ -426,7 +426,7 @@ function renderAlertEventChart ({ monitor, state, reason = null, downtimeText = 
   const metricLabel = isUp ? 'TOTAL DOWNTIME' : 'FAILURE REASON'
   const metricValue = isUp ? (downtimeText || '<1m') : truncate(reason || 'Health probe failed', 26)
   const rightLabel = isUp ? 'RECOVERY LATENCY' : 'DETECTION MODE'
-  const rightValue = isUp ? `${Number(latencyMs || 0)} ms` : '2-CHECK ANTI-FLAP'
+  const rightValue = isUp ? `${Number(latencyMs || 0)} ms` : '4-CHECK ANTI-FLAP'
 
   const innerSvg = `
     <rect x="24" y="84" width="210" height="62" rx="8" fill="#0F172A" stroke="${accent}" stroke-opacity="0.55" stroke-width="1.2"/>

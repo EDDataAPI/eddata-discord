@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security & Fixed (1.18.0) — Deep Audit Reliability & Permission Hardening
+- **Runtime Permission Enforcement (`src/commands/setup.js`):** Added explicit runtime `interaction.inGuild()` + `ManageGuild` permission check inside `execute()`.
+- **Allowed Mentions & Ephemeral Error Fix (`src/ui/components-v2.js`, `src/index.js`):** Added `allowed_mentions: { parse: [] }` to `buildHudCard()` to prevent `@everyone`/`@here` injection, matched error-reply ephemerality to the deferred interaction flag (fixing stuck *"thinking..."* errors), wrapped `/health` & `/metrics` HTTP handler in `try/catch` with pathname parsing, and exited with code `1` on `uncaughtException`.
+- **Status Monitor & API Client Hardening (`src/tasks/status-monitor.js`, `src/api/eddata-client.js`, `src/ui/charts.js`):** Added `cycleInFlight` re-entrancy lock, tracked `alertedDown` to eliminate phantom UP alerts after restarts, rejected malformed/empty collector health JSON, restricted public-API fallback strictly to network/DNS errors (never HTTP 4xx/5xx or timeouts), and updated the chart banner to `4-CHECK ANTI-FLAP`.
+
 ### Changed (1.17.0) — Deploy-Safe Uptime Alert Grace Period
 - Raised `FAILURE_THRESHOLD` from `2` to `4` consecutive failed probes in `src/tasks/status-monitor.js` so normal 45–90s Docker Compose redeploys no longer trigger false-positive `DOWN` alerts.
 - Added a 3-minute `STARTUP_GRACE_MS` window after bot boot during which probes still update Prometheus metrics/state without broadcasting Discord alerts.

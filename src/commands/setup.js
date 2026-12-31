@@ -58,6 +58,15 @@ const data = new SlashCommandBuilder()
   )
 
 async function execute (interaction) {
+  if (!interaction.inGuild() || !interaction.guildId || !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+    return interaction.editReply(buildHudCard({
+      title: '🔒 Permission Required',
+      sections: ['You need the **Manage Server** permission inside a Discord server to run `/setup`.'],
+      accentColor: ACCENT_ED_ERROR,
+      ephemeral: true
+    }))
+  }
+
   const sub = interaction.options.getSubcommand()
   const guildId = interaction.guildId
 

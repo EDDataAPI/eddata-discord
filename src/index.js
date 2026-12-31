@@ -119,7 +119,7 @@ client.on('interactionCreate', async (interaction) => {
       title: 'Command Execution Failed',
       sections: ['An unexpected error occurred while querying EDData. Please try again in a moment.'],
       accentColor: ACCENT_ED_ERROR,
-      ephemeral: true
+      ephemeral: isEphemeral
     })
     if (interaction.deferred || interaction.replied) {
       await interaction.editReply(errorPayload).catch(() => {})
@@ -148,64 +148,74 @@ client.once('clientReady', async () => {
 
 // Internal healthcheck & Prometheus metrics HTTP server
 healthServer = http.createServer(async (req, res) => {
-  if (req.url === '/health') {
-    const ready = client.isReady()
-    res.writeHead(ready ? 200 : 503, {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'no-store'
-    })
-    res.end(JSON.stringify({
-      status: ready ? 'healthy' : 'starting',
-      version: Package.version,
-      uptime: Math.floor((Date.now() - startTime) / 1000),
-      discord: {
-        ready,
-        tag: client.user?.tag || null,
-        pingMs: client.ws.ping
-      }
-    }))
-    return
-  }
-  if (req.url === '/metrics') {
-    const ready = client.isReady()
-    metrics.botReadyGauge.set(ready ? 1 : 0)
-    if (typeof client.ws.ping === 'number' && client.ws.ping >= 0) {
-      metrics.wsPingMsGauge.set(client.ws.ping)
+  try {
+    const pathname = new URL(req.url || '/', 'http://localhost').pathname
+    if (pathname === '/health') {
+      const ready = client.isReady()
+      res.writeHead(ready ? 200 : 503, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store'
+      })
+      res.end(JSON.stringify({
+        status: ready ? 'healthy' : 'starting',
+        version: Package.version,
+        uptime: Math.floor((Date.now() - startTime) / 1000),
+        discord: {
+          ready,
+          tag: client.user?.tag || null,
+          pingMs: client.ws.ping
+        }
+      }))
+      return
     }
-    metrics.guildsGauge.set(client.guilds.cache.size)
-    res.writeHead(200, {
-      'Content-Type': metrics.register.contentType,
-      'Cache-Control': 'no-store'
-    })
-    res.end(await metrics.register.metrics())
-    return
+    if (pathname === '/metrics') {
+      const ready = client.isReady()
+      metrics.botReadyGauge.set(ready ? 1 : 0)
+      if (typeof client.ws.ping === 'number' && client.ws.ping >= 0) {
+        metrics.wsPingMsGauge.set(client.ws.ping)
+      }
+      metrics.guildsGauge.set(client.guilds.cache.size)
+      const metricsOutput = await metrics.register.metrics()
+      res.writeHead(200, {
+        'Content-Type': metrics.register.contentType,
+        'Cache-Control': 'no-store'
+      })
+      res.end(metricsOutput)
+      return
+    }
+    res.writeHead(404)
+    res.end('Not Found')
+  } catch (err) {
+    logger.error({ err }, 'Health/metrics HTTP handler error')
+    if (!res.headersSent) {
+      res.writeHead(500, { 'Content-Type': 'application/json' })
+    }
+    res.end(JSON.stringify({ error: 'Internal server error' }))
   }
-  res.writeHead(404)
-  res.end('Not Found')
 })
 
 healthServer.listen(config.EDDATA_DISCORD_HEALTH_PORT, () => {
   logger.info({ port: config.EDDATA_DISCORD_HEALTH_PORT }, 'Healthcheck server listening')
 })
 
-async function shutdown (signal) {
+async function shutdown (signal, exitCode = 0) {
   if (shuttingDown) return
   shuttingDown = true
-  logger.info({ signal }, 'Shutting down EDData Discord Bot...')
+  logger.info({ signal, exitCode }, 'Shutting down EDData Discord Bot...')
   if (galnetTask) galnetTask.stop()
   if (statusMonitorTask) statusMonitorTask.stop()
   if (healthServer) healthServer.close()
   try { await client.destroy() } catch {}
   closeDb()
-  process.exit(0)
+  process.exit(exitCode)
 }
 
-process.on('SIGTERM', () => shutdown('SIGTERM'))
-process.on('SIGINT', () => shutdown('SIGINT'))
+process.on('SIGTERM', () => shutdown('SIGTERM', 0))
+process.on('SIGINT', () => shutdown('SIGINT', 0))
 process.on('unhandledRejection', (err) => logger.error({ err }, 'Unhandled rejection'))
 process.on('uncaughtException', (err) => {
   logger.fatal({ err }, 'Uncaught exception — shutting down')
-  shutdown('uncaughtException')
+  shutdown('uncaughtException', 1)
 })
 
 ;(async () => {

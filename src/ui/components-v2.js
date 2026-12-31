@@ -123,6 +123,7 @@ function buildHudCard ({
 
   const payload = {
     flags: IS_COMPONENTS_V2 | (ephemeral ? 1 << 6 : 0),
+    allowed_mentions: { parse: [] },
     components: [
       {
         type: 17,

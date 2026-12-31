@@ -229,7 +229,16 @@ async function probeMonitor (monitor) {
       }
     }
     if (monitor.checkEddnStream) {
-      if (body?.eddn?.connected === false) {
+      if (!body || !body.eddn) {
+        return {
+          monitor,
+          ok: false,
+          latencyMs,
+          reason: 'Invalid Collector Health JSON (missing eddn telemetry)',
+          meta
+        }
+      }
+      if (body.eddn.connected === false) {
         return {
           monitor,
           ok: false,
@@ -279,68 +288,82 @@ async function broadcastAlert (client, monitorId, stateLabel, payload) {
   }
 }
 
+let cycleInFlight = false
+
 async function runHealthCycle (client, silentInitial = false) {
-  const results = await Promise.all(MONITORS.map(probeMonitor))
+  if (cycleInFlight) {
+    logger.debug('Skipping overlapping status monitor health cycle')
+    return []
+  }
+  cycleInFlight = true
+  try {
+    const results = await Promise.all(MONITORS.map(probeMonitor))
 
-  for (const res of results) {
-    const { monitor, ok, latencyMs, reason } = res
-    metrics.serviceUpGauge.set({ service: monitor.id }, ok ? 1 : 0)
+    for (const res of results) {
+      const { monitor, ok, latencyMs, reason } = res
+      metrics.serviceUpGauge.set({ service: monitor.id }, ok ? 1 : 0)
 
-    const prev = monitorStates.get(monitor.id)
-    if (!prev) {
-      monitorStates.set(monitor.id, {
-        status: ok ? 'up' : 'down',
-        consecutiveFailures: ok ? 0 : FAILURE_THRESHOLD,
-        downSince: ok ? null : Date.now(),
-        lastError: reason,
-        lastLatencyMs: latencyMs
-      })
-      if (!ok && !silentInitial) {
-        logger.warn({ service: monitor.id, reason }, 'Service detected DOWN on initial check')
-      }
-      continue
-    }
-
-    prev.lastLatencyMs = latencyMs
-
-    const inStartupGrace = Date.now() - monitorStartedAt < STARTUP_GRACE_MS
-
-    if (ok) {
-      const wasDown = prev.status === 'down'
-      const downSince = prev.downSince || Date.now()
-      prev.status = 'up'
-      prev.consecutiveFailures = 0
-      prev.downSince = null
-      prev.lastError = null
-
-      if (wasDown && !inStartupGrace) {
-        const now = Date.now()
-        const downtimeMs = Math.max(1000, now - downSince)
-        logger.info({ service: monitor.id, downtimeMs, latencyMs }, 'Service recovered — dispatching UP alert')
-        const payload = buildUpAlertCard(monitor, downtimeMs, latencyMs, now)
-        await broadcastAlert(client, monitor.id, 'up', payload)
-      }
-    } else {
-      prev.consecutiveFailures += 1
-      prev.lastError = reason
-
-      if (inStartupGrace) {
-        logger.debug({ service: monitor.id, consecutiveFailures: prev.consecutiveFailures }, 'Suppressing DOWN alert during startup grace period')
+      const prev = monitorStates.get(monitor.id)
+      if (!prev) {
+        monitorStates.set(monitor.id, {
+          status: ok ? 'up' : 'down',
+          alertedDown: false,
+          consecutiveFailures: ok ? 0 : FAILURE_THRESHOLD,
+          downSince: ok ? null : Date.now(),
+          lastError: reason,
+          lastLatencyMs: latencyMs
+        })
+        if (!ok && !silentInitial) {
+          logger.warn({ service: monitor.id, reason }, 'Service detected DOWN on initial check')
+        }
         continue
       }
 
-      if (prev.status === 'up' && prev.consecutiveFailures >= FAILURE_THRESHOLD) {
-        const now = Date.now()
-        prev.status = 'down'
-        prev.downSince = now
-        logger.warn({ service: monitor.id, reason }, 'Service confirmed DOWN — dispatching DOWN alert')
-        const payload = buildDownAlertCard(monitor, reason, now)
-        await broadcastAlert(client, monitor.id, 'down', payload)
+      prev.lastLatencyMs = latencyMs
+
+      const inStartupGrace = Date.now() - monitorStartedAt < STARTUP_GRACE_MS
+
+      if (ok) {
+        const shouldSendUpAlert = prev.status === 'down' && prev.alertedDown
+        const downSince = prev.downSince || Date.now()
+        prev.status = 'up'
+        prev.alertedDown = false
+        prev.consecutiveFailures = 0
+        prev.downSince = null
+        prev.lastError = null
+
+        if (shouldSendUpAlert && !inStartupGrace) {
+          const now = Date.now()
+          const downtimeMs = Math.max(1000, now - downSince)
+          logger.info({ service: monitor.id, downtimeMs, latencyMs }, 'Service recovered — dispatching UP alert')
+          const payload = buildUpAlertCard(monitor, downtimeMs, latencyMs, now)
+          await broadcastAlert(client, monitor.id, 'up', payload)
+        }
+      } else {
+        prev.consecutiveFailures += 1
+        prev.lastError = reason
+
+        if (inStartupGrace) {
+          logger.debug({ service: monitor.id, consecutiveFailures: prev.consecutiveFailures }, 'Suppressing DOWN alert during startup grace period')
+          continue
+        }
+
+        if (prev.status === 'up' && prev.consecutiveFailures >= FAILURE_THRESHOLD) {
+          const now = Date.now()
+          prev.status = 'down'
+          prev.alertedDown = true
+          prev.downSince = now
+          logger.warn({ service: monitor.id, reason }, 'Service confirmed DOWN — dispatching DOWN alert')
+          const payload = buildDownAlertCard(monitor, reason, now)
+          await broadcastAlert(client, monitor.id, 'down', payload)
+        }
       }
     }
-  }
 
-  return results
+    return results
+  } finally {
+    cycleInFlight = false
+  }
 }
 
 async function runImmediateProbe () {

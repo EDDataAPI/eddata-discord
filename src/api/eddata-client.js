@@ -17,10 +17,17 @@ async function apiGet (endpointPath, params = {}) {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
     if (res.status === 404) return null
-    if (!res.ok) throw new Error(`API HTTP ${res.status}`)
+    if (!res.ok) {
+      const err = new Error(`API HTTP ${res.status}`)
+      err.isHttpError = true
+      throw err
+    }
     return await res.json()
   } catch (internalErr) {
-    // Fallback to public API URL if internal Docker host is unavailable (e.g. local dev)
+    // Only fall back to public API on network/DNS connection errors, never on HTTP 4xx/5xx or timeouts
+    if (internalErr?.isHttpError || internalErr?.name === 'TimeoutError' || internalErr?.name === 'AbortError') {
+      throw internalErr
+    }
     const fallbackUrl = new URL(endpointPath, config.EDDATA_API_PUBLIC_URL)
     for (const [key, val] of Object.entries(params)) {
       if (val !== undefined && val !== null && val !== '') {
