@@ -14,9 +14,11 @@ const {
   ACCENT_ED_ORANGE
 } = require('../ui/components-v2')
 
-const FAILURE_THRESHOLD = 2
+const FAILURE_THRESHOLD = 4
+const STARTUP_GRACE_MS = 3 * 60 * 1000
 const PROBE_TIMEOUT_MS = 8000
 const EDDN_STALE_MS = 5 * 60 * 1000
+const monitorStartedAt = Date.now()
 
 const MONITORS = [
   {
@@ -301,6 +303,8 @@ async function runHealthCycle (client, silentInitial = false) {
 
     prev.lastLatencyMs = latencyMs
 
+    const inStartupGrace = Date.now() - monitorStartedAt < STARTUP_GRACE_MS
+
     if (ok) {
       const wasDown = prev.status === 'down'
       const downSince = prev.downSince || Date.now()
@@ -309,7 +313,7 @@ async function runHealthCycle (client, silentInitial = false) {
       prev.downSince = null
       prev.lastError = null
 
-      if (wasDown) {
+      if (wasDown && !inStartupGrace) {
         const now = Date.now()
         const downtimeMs = Math.max(1000, now - downSince)
         logger.info({ service: monitor.id, downtimeMs, latencyMs }, 'Service recovered — dispatching UP alert')
@@ -319,6 +323,11 @@ async function runHealthCycle (client, silentInitial = false) {
     } else {
       prev.consecutiveFailures += 1
       prev.lastError = reason
+
+      if (inStartupGrace) {
+        logger.debug({ service: monitor.id, consecutiveFailures: prev.consecutiveFailures }, 'Suppressing DOWN alert during startup grace period')
+        continue
+      }
 
       if (prev.status === 'up' && prev.consecutiveFailures >= FAILURE_THRESHOLD) {
         const now = Date.now()

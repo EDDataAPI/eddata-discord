@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (1.17.0) — Deploy-Safe Uptime Alert Grace Period
+- Raised `FAILURE_THRESHOLD` from `2` to `4` consecutive failed probes in `src/tasks/status-monitor.js` so normal 45–90s Docker Compose redeploys no longer trigger false-positive `DOWN` alerts.
+- Added a 3-minute `STARTUP_GRACE_MS` window after bot boot during which probes still update Prometheus metrics/state without broadcasting Discord alerts.
+
 ### Security (1.16.1)
 - Added `SECURITY.md` and `.github/dependabot.yml` (npm, docker, github-actions).
 - Hardened production `Dockerfile` (`apt-get upgrade -y` and stripped unused global `npm`/`corepack`/`yarn` binaries from the runtime stage to eliminate bundled `node-tar`/`glob`/`minimatch` Trivy CVEs).
