@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Refreshed transitive dependencies in `package-lock.json` (`npm audit` = 0 vulnerabilities).
+
 ### Security & Fixed (1.18.0) — Deep Audit Reliability & Permission Hardening
 - **Runtime Permission Enforcement (`src/commands/setup.js`):** Added explicit runtime `interaction.inGuild()` + `ManageGuild` permission check inside `execute()`.
 - **Allowed Mentions & Ephemeral Error Fix (`src/ui/components-v2.js`, `src/index.js`):** Added `allowed_mentions: { parse: [] }` to `buildHudCard()` to prevent `@everyone`/`@here` injection, matched error-reply ephemerality to the deferred interaction flag (fixing stuck *"thinking..."* errors), wrapped `/health` & `/metrics` HTTP handler in `try/catch` with pathname parsing, and exited with code `1` on `uncaughtException`.
